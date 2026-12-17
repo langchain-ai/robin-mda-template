@@ -4,4 +4,6 @@ thread."""
 
 from managed_deepagents import channels
 
-channel = channels.slack(name="Robin MDA Template", trigger_mode="thread")
+channel = channels.slack(
+    app={"name": "langchain-ai-robin-mda-template"}, trigger_mode="thread"
+)

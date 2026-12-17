@@ -19,6 +19,7 @@ Mention it in Slack, it works in a sandbox, and it answers in the thread.
 - **GitHub:** Robin clones, pushes and opens pull requests as its GitHub App, on the repositories the App is installed on, private ones included.
   Anyone in your Slack workspace can have Robin push there, so pick those repositories with care and protect their main branches.
 - **Tool kit:** each person connects their own tools in LangSmith, such as Notion or Linear.
+  Set `TOOL_KIT_ID` in `.env` to a tool kit's ID to use that kit instead of each person's own.
   Robin uses them as that person, and asks them to connect a tool that is missing.
 - **Schedules:** ask Robin to follow up later or to repeat a task.
 
