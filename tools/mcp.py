@@ -1,6 +1,8 @@
-"""The tools each person can use in LangSmith: their own tool kit, built for them on every call."""
+"""The tools this deployment uses in LangSmith: the tool kit named by ``TOOL_KIT_ID``, or each
+person's own tool kit when it is unset."""
 
 import os
+import uuid
 
 from managed_deepagents import define_mcp
 
@@ -13,6 +15,12 @@ def platform_api_base(endpoint: str) -> str:
     return base
 
 
+def tool_kit_url(api_base: str, kit_id: str | None) -> str:
+    """The MCP URL of tool kit ``kit_id``, or of the caller's own kit when it is unset."""
+    kit = str(uuid.UUID(kit_id.strip())) if kit_id and kit_id.strip() else "me"
+    return f"{api_base}/v1/managed-tools/kits/{kit}/mcp"
+
+
 _LANGSMITH_API = platform_api_base(
     os.environ.get("LANGSMITH_ENDPOINT", "https://api.smith.langchain.com")
 )
@@ -21,7 +29,7 @@ mcp = define_mcp(
     servers={
         "langsmith": {
             "transport": "http",
-            "url": f"{_LANGSMITH_API}/v1/managed-tools/kits/me/mcp",
+            "url": tool_kit_url(_LANGSMITH_API, os.environ.get("TOOL_KIT_ID")),
             "auth": "langsmith",
         },
     },
