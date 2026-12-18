@@ -1,5 +1,6 @@
-"""Slack, through the Channel Service: a mention or a direct message starts a run, later
-messages in that thread start more, and MDA posts the agent's answer in the thread."""
+"""Slack, through the deployment's own Slack app: a mention or a direct message starts a
+run, later messages in that thread start more, and MDA posts the agent's answer in the
+thread."""
 
 import hashlib
 import os
@@ -26,7 +27,6 @@ def slack_app_name(agent_name: str, deployment_key: str) -> str:
 
 
 channel = channels.slack(
-    transport="channel_service",
     app={
         "name": slack_app_name(
             os.environ.get("AGENT_NAME", ""),
