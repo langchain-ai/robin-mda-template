@@ -5,7 +5,5 @@ thread."""
 from managed_deepagents import channels
 
 channel = channels.slack(
-    transport="channel_service",
-    app={"name": "langchain-ai-robin-mda-template"},
-    trigger_mode="thread",
+    app={"name": "langchain-ai-robin-mda-template"}, trigger_mode="thread"
 )
