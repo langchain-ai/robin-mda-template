@@ -7,6 +7,7 @@ gateway credential, the shell guard and the run's skills. Anything else needs Ro
 backend, so it fails the call rather than pretending to have done it.
 """
 
+import os
 import threading
 from collections import OrderedDict
 from collections.abc import Mapping
@@ -18,7 +19,7 @@ from managed_deepagents.runtime import DEFAULT_DELETE_AFTER_STOP_SECONDS
 from pydantic import JsonValue
 from rt.backend import BackendCallError, RunContext
 from rt.kinds import Graph
-from runtime_api.catalog import Catalog, RunModels, SandboxCreate, SandboxSpec
+from runtime_api.catalog import Catalog, ModelSpec, RunModels, SandboxCreate, SandboxSpec
 from runtime_api.endpoint import API_PREFIX, Delivery, Handlers, UnknownEndpointError
 from runtime_api.loop import (
     GATEWAY_CREDENTIAL,
@@ -73,9 +74,8 @@ _SANDBOX: Final = SandboxSpec(
 class StandaloneBackend:
     """What Robin's backend would answer this deployment's runs, from this process alone."""
 
-    def __init__(self, system_prompt: str) -> None:
+    def __init__(self, system_prompt: str, model: ModelSpec) -> None:
         self._system_prompt = system_prompt
-        model = chosen_model(DEFAULT_ANTHROPIC_MODEL, DEFAULT_MODEL_EFFORT)
         self.models: Final = RunModels(model=model, subagent_model=model)
         self._catalog = Catalog(
             models=self.models,
@@ -98,7 +98,15 @@ class StandaloneBackend:
 
     @classmethod
     def from_files(cls) -> StandaloneBackend:
-        return cls(_PROMPT.read_text(encoding="utf-8").strip())
+        return cls(_PROMPT.read_text(encoding="utf-8").strip(), cls.configured_model())
+
+    @staticmethod
+    def configured_model() -> ModelSpec:
+        """The model every run calls: ``MODEL_ID`` at ``MODEL_EFFORT``, else Opus at medium."""
+        return chosen_model(
+            os.environ.get("MODEL_ID", "").strip() or DEFAULT_ANTHROPIC_MODEL,
+            os.environ.get("MODEL_EFFORT", "").strip() or DEFAULT_MODEL_EFFORT,
+        )
 
     def catalog(self, graph: Graph) -> Catalog:
         if graph != "agent":
