@@ -204,3 +204,23 @@ def test_each_thread_gets_a_sandbox_that_expires_and_comes_back() -> None:
     assert spec.recreate_if_missing
     assert spec.create is not None
     assert 0 < spec.create.delete_after_stop_seconds <= DEFAULT_DELETE_AFTER_STOP_SECONDS
+
+
+def test_every_run_calls_the_model_model_id_names(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("MODEL_ID", raising=False)
+    monkeypatch.delenv("MODEL_EFFORT", raising=False)
+    assert StandaloneBackend.from_files().models.model.model_id == "anthropic:claude-opus-5-5"
+
+    monkeypatch.setenv("MODEL_ID", "fireworks:accounts/fireworks/models/glm-5p3")
+    monkeypatch.setenv("MODEL_EFFORT", "high")
+    models = StandaloneBackend.from_files().catalog("agent").models
+    assert models is not None
+    assert models.model.model_id == "fireworks:accounts/fireworks/models/glm-5p3"
+    assert models.model.kwargs["model_kwargs"] == {"reasoning_effort": "high"}
+    assert models.subagent_model == models.model
+
+    # A model LangChain hosts on the gateway goes to Managed Agents by id, as any agent's does.
+    monkeypatch.setenv("MODEL_ID", "langsmith:moonshotai/kimi-k3")
+    backend = StandaloneBackend.from_files()
+    assert backend.model == "langsmith:moonshotai/kimi-k3"
+    assert backend.catalog("agent").models is None
