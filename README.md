@@ -20,7 +20,7 @@ The template reads these variables when it builds and when it runs.
 
 | Variable | What it sets | Without it |
 | --- | --- | --- |
-| `AGENT_NAME` | The Slack app's name, cut to Slack's 35 characters. | `langchain-ai-robin-mda-template` |
+| `AGENT_NAME` | The Slack app's name, cut to Slack's 35 characters. | `langchain-ai-robin-` and 4 characters that differ for each deployment, such as `langchain-ai-robin-3f9a` |
 | `TOOL_KIT_ID` | The tool kit Robin uses. | Each person's own tools |
 | `LANGSMITH_GATEWAY_BASE_URL` | The model gateway. | The US prod gateway |
 
@@ -28,6 +28,10 @@ The template reads these variables when it builds and when it runs.
 
 - `deploy_variables`: the variable that takes each value the setup knows (`agent_name`, `tool_kit_id`, `gateway_base_url`).
 - `tool_kit.servers`: the servers the setup puts in the tool kit it makes for `TOOL_KIT_ID`.
+- `build_variables`: the deployment variables this code reads while LangSmith builds it.
+  The Slack app's name is set at build, so `AGENT_NAME` is listed.
+
+The 4 characters in the default name come from a one-way hash of the deployment's LangSmith API key, so they stay the same on every build and do not reveal the key.
 
 ## Tools
 

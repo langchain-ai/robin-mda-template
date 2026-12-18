@@ -7,5 +7,6 @@
   },
   "tool_kit": {
     "servers": ["linear", "notion", "slack"]
-  }
+  },
+  "build_variables": ["AGENT_NAME"]
 }
