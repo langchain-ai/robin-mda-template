@@ -23,8 +23,8 @@ The template reads these variables when it builds and when it runs.
 | `AGENT_NAME` | The Slack app's name, cut to Slack's 35 characters. | `langchain-ai-robin-` and 4 characters that differ for each deployment, such as `langchain-ai-robin-3f9a` |
 | `TOOL_KIT_ID` | The tool kit Robin uses. | Each person's own tools |
 | `LANGSMITH_GATEWAY_BASE_URL` | The model gateway. | The US prod gateway |
-| `MODEL_ID` | The model every run calls through the gateway, by provider and model, such as `fireworks:accounts/fireworks/models/kimi-k3`. `langsmith:` IDs aren't supported. | Opus 5.5 (`anthropic:claude-opus-5-5`) |
-| `MODEL_EFFORT` | The model's reasoning effort, such as `low`, `medium` or `high`. Each provider accepts its own values. | `medium` |
+| `MODEL_ID` | The model every run calls through the gateway. A model LangChain hosts, such as `langsmith:moonshotai/kimi-k3`, `langsmith:moonshotai/kimi-k3.1-pro` or `langsmith:zai-org/glm-5.3`, runs on your workspace's Gateway Credits with no provider key. Any other model takes its provider's prefix, such as `anthropic:` or `fireworks:accounts/fireworks/models/...`, and your workspace's key for that provider. | Opus 5.5 (`anthropic:claude-opus-5-5`) |
+| `MODEL_EFFORT` | The model's reasoning effort, such as `low`, `medium` or `high`. Each provider accepts its own values; `langsmith:` models ignore it. | `medium` |
 
 `template.json` tells LangSmith's agent setup what to set:
 

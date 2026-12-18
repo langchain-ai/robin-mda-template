@@ -57,6 +57,9 @@ _TAKEN: Final = frozenset(
     }
 )
 _MAX_RUN_CONTEXTS: Final = 4096
+# Models LangChain hosts on the LLM Gateway, such as `langsmith:moonshotai/kimi-k3`, which
+# Managed Agents resolves from the id alone, as for any agent.
+_GATEWAY_HOSTED: Final = "langsmith:"
 # The sandbox Robin's backend creates for a thread by default, without its image.
 _SANDBOX: Final = SandboxSpec(
     create=SandboxCreate(
@@ -74,9 +77,14 @@ _SANDBOX: Final = SandboxSpec(
 class StandaloneBackend:
     """What Robin's backend would answer this deployment's runs, from this process alone."""
 
-    def __init__(self, system_prompt: str, model: ModelSpec) -> None:
+    def __init__(self, system_prompt: str, model: ModelSpec | str) -> None:
         self._system_prompt = system_prompt
-        self.models: Final = RunModels(model=model, subagent_model=model)
+        # A model id string is the graph's own, which Managed Agents resolves; Robin then
+        # builds no model of its own and calls the graph's.
+        self.model: Final = model
+        self.models: Final = (
+            None if isinstance(model, str) else RunModels(model=model, subagent_model=model)
+        )
         self._catalog = Catalog(
             models=self.models,
             sandbox=_SANDBOX,
@@ -101,11 +109,13 @@ class StandaloneBackend:
         return cls(_PROMPT.read_text(encoding="utf-8").strip(), cls.configured_model())
 
     @staticmethod
-    def configured_model() -> ModelSpec:
-        """The model every run calls: ``MODEL_ID`` at ``MODEL_EFFORT``, else Opus at medium."""
+    def configured_model() -> ModelSpec | str:
+        """``MODEL_ID`` at ``MODEL_EFFORT``, else Opus at medium; a ``langsmith:`` id as is."""
+        model_id = os.environ.get("MODEL_ID", "").strip() or DEFAULT_ANTHROPIC_MODEL
+        if model_id.startswith(_GATEWAY_HOSTED):
+            return model_id
         return chosen_model(
-            os.environ.get("MODEL_ID", "").strip() or DEFAULT_ANTHROPIC_MODEL,
-            os.environ.get("MODEL_EFFORT", "").strip() or DEFAULT_MODEL_EFFORT,
+            model_id, os.environ.get("MODEL_EFFORT", "").strip() or DEFAULT_MODEL_EFFORT
         )
 
     def catalog(self, graph: Graph) -> Catalog:

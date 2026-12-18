@@ -21,7 +21,7 @@ from rt.graph import build_parts
 from rt.middleware import with_summary_failures
 from rt.models import build_model
 from rt.tracing import MIDDLEWARE_TRACE_POLICY, keep_span_bookkeeping_on_the_loop
-from runtime_api.catalog import RunModels
+from runtime_api.catalog import ModelSpec
 from runtime_api.model_errors import set_model_failure_replies
 from standalone.backend import StandaloneBackend
 from standalone.model_failure_replies import MODEL_FAILURE_REPLIES
@@ -42,17 +42,17 @@ _PARTS: Final = build_parts(
 _SANDBOX: Final = with_github(_PARTS.sandbox)
 
 
-def _models(_runtime: ManagedServerRuntime) -> RunModels:
-    """Every run's models, the same for every run: one graph serves them all."""
-    return _BACKEND.models
+def _model(_runtime: ManagedServerRuntime) -> ModelSpec | str:
+    """Every run's model, the same for every run: one graph serves them all."""
+    return _BACKEND.model
 
 
 # `mda build` reads the agent's name without running it, so its body stays
 # assignments and one `return define_deep_agent(...)`.
-@cached_agent(keyed_by=_models)
-def agent(models: RunModels) -> DeepAgentDefinition:
-    model = with_summary_failures(build_model(models.model))
-    subagent_model = with_summary_failures(build_model(models.subagent_model))
+@cached_agent(keyed_by=_model)
+def agent(spec: ModelSpec | str) -> DeepAgentDefinition:
+    # A model id string goes to Managed Agents as is, as any agent's does.
+    model = spec if isinstance(spec, str) else with_summary_failures(build_model(spec))
     return define_deep_agent(
         name="robin-slack",
         model=model,
@@ -60,7 +60,7 @@ def agent(models: RunModels) -> DeepAgentDefinition:
         routes=_PARTS.routes,
         # The Slack thread's sandbox, which MDA creates and keeps for the thread.
         sandbox=_SANDBOX,
-        subagents=_PARTS.sync_subagents(subagent_model),
+        subagents=_PARTS.sync_subagents(model),
         middleware=_PARTS.middleware,
         tools=[schedule, list_schedules, cancel_schedule],
     )

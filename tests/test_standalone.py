@@ -218,3 +218,9 @@ def test_every_run_calls_the_model_model_id_names(monkeypatch: pytest.MonkeyPatc
     assert models.model.model_id == "fireworks:accounts/fireworks/models/glm-5p3"
     assert models.model.kwargs["model_kwargs"] == {"reasoning_effort": "high"}
     assert models.subagent_model == models.model
+
+    # A model LangChain hosts on the gateway goes to Managed Agents by id, as any agent's does.
+    monkeypatch.setenv("MODEL_ID", "langsmith:moonshotai/kimi-k3")
+    backend = StandaloneBackend.from_files()
+    assert backend.model == "langsmith:moonshotai/kimi-k3"
+    assert backend.catalog("agent").models is None
