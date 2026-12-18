@@ -2430,7 +2430,7 @@ test = [
 
 [package.metadata]
 requires-dist = [
-    { name = "managed-deepagents", specifier = ">=0.11.4" },
+    { name = "managed-deepagents", specifier = "==0.11.4" },
     { name = "open-swe-runtime", editable = "vendor/open-swe-runtime" },
 ]
 
