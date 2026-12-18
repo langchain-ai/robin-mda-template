@@ -14,6 +14,21 @@ Mention it in Slack, it works in a sandbox, and it answers in the thread.
    Install it on one account only: Robin's commands fail until it is installed, and when it is installed on several.
 1. Invite Robin to a Slack channel and mention it.
 
+## Inputs
+
+The template reads these variables when it builds and when it runs.
+
+| Variable | What it sets | Without it |
+| --- | --- | --- |
+| `AGENT_NAME` | The Slack app's name, cut to Slack's 35 characters. | `langchain-ai-robin-mda-template` |
+| `TOOL_KIT_ID` | The tool kit Robin uses. | Each person's own tools |
+| `LANGSMITH_GATEWAY_BASE_URL` | The model gateway. | The US prod gateway |
+
+`template.json` tells LangSmith's agent setup what to set:
+
+- `deploy_variables`: the variable that takes each value the setup knows (`agent_name`, `tool_kit_id`, `gateway_base_url`).
+- `tool_kit.servers`: the servers the setup puts in the tool kit it makes for `TOOL_KIT_ID`.
+
 ## Tools
 
 - **GitHub:** Robin clones, pushes and opens pull requests as its GitHub App, on the repositories the App is installed on, private ones included.
