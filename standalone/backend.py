@@ -81,7 +81,7 @@ class StandaloneBackend:
 
     def __init__(self, system_prompt: str) -> None:
         self._system_prompt = system_prompt
-        model = _deployment_model()
+        model = self._deployment_model()
         self.models: Final = RunModels(model=model, subagent_model=model)
         self._catalog = Catalog(
             models=self.models,
@@ -147,6 +147,15 @@ class StandaloneBackend:
         return Prepared(update={"rendered_system_prompt": self._system_prompt})
 
     @staticmethod
+    def _deployment_model() -> ModelSpec:
+        """The model `MODEL_ID` names for every run, or the default one."""
+        model_id = os.environ.get("MODEL_ID", "").strip() or DEFAULT_ANTHROPIC_MODEL
+        effort = (
+            DEFAULT_MODEL_EFFORT if model_supports_effort(model_id, DEFAULT_MODEL_EFFORT) else None
+        )
+        return chosen_model(model_id, effort)
+
+    @staticmethod
     async def _inbox(_context: None, _request: InboxRead) -> Inbox:
         # Follow-ups reach the run through MDA's own steering, not a backend's queue.
         return Inbox()
@@ -179,10 +188,3 @@ class StandaloneBackend:
     @staticmethod
     async def _skills(_context: None, _request: SkillsRequest) -> RunSkills:
         return RunSkills()
-
-
-def _deployment_model() -> ModelSpec:
-    """The model `MODEL_ID` names for every run, or the default one."""
-    model_id = os.environ.get("MODEL_ID", "").strip() or DEFAULT_ANTHROPIC_MODEL
-    effort = DEFAULT_MODEL_EFFORT if model_supports_effort(model_id, DEFAULT_MODEL_EFFORT) else None
-    return chosen_model(model_id, effort)
