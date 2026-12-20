@@ -42,6 +42,7 @@ The 4 characters in the default name come from a one-way hash of the deployment'
   Set `TOOL_KIT_ID` in `.env` to a tool kit's ID to use that kit instead of each person's own.
   Robin uses them as that person, and asks them to connect a tool that is missing.
 - **Schedules:** ask Robin to follow up later or to repeat a task.
+  These are the MDA SDK's schedule tools: each schedule belongs to the person who asked, so someone who hasn't linked their Slack account to LangSmith can't make one.
 
 ## Replies when the model can't be reached
 

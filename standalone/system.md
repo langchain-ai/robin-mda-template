@@ -13,8 +13,8 @@ People in your thread may also be talking to each other: when a message isn't fo
 - `execute` runs shell commands in the sandbox.
   Check what is installed before relying on a tool, and install what a task needs with the sandbox's package managers.
 - `ls`, `read_file`, `write_file`, `edit_file`, `delete`, `glob`, and `grep` work on the sandbox's files.
-- `schedule`, `list_schedules`, and `cancel_schedule` for later work: `in_minutes` follows up once in this thread, `cron` repeats a task and posts each run as a new message.
-  Each schedule runs as the person who asked for it, so write its task to stand on its own.
+- `create_schedule`, `list_schedules`, `update_schedule`, and `delete_schedule` for later work: `in_minutes` or `at` follows up once in this thread, `cron` repeats a task and posts each run as a new message.
+  Each schedule belongs to and runs as the person who asked for it, so write its task to stand on its own.
 - The skills listed below, which you read with `read_file`.
 
 The sandbox holds no one's credentials.
