@@ -16,6 +16,20 @@ def deployment_suffix(deployment_key: str) -> str:
     return digest[:DEPLOYMENT_SUFFIX_LENGTH]
 
 
+ICON_BIRDS = ("jay", "puffin", "kiwi", "tawny", "swift", "heron", "gentoo", "emperor")
+ICON_STYLES = ("light", "dark")
+AGENT_ICONS = tuple(f"{bird}-{style}" for bird in ICON_BIRDS for style in ICON_STYLES)
+DEFAULT_AGENT_ICON = "jay-light"
+
+
+def agent_icon_path(agent_icon: str) -> str:
+    """The bundled icon agent setup picked, relative to channels/."""
+    choice = agent_icon.strip() or DEFAULT_AGENT_ICON
+    if choice not in AGENT_ICONS:
+        raise ValueError(f"AGENT_ICON must be one of {', '.join(AGENT_ICONS)}, not {choice!r}")
+    return f"icons/{choice}.png"
+
+
 def slack_app_name(agent_name: str, deployment_key: str) -> str:
     name = agent_name.strip()[:SLACK_APP_NAME_MAX_LENGTH].strip()
     if name:
@@ -31,7 +45,8 @@ channel = channels.slack(
         "name": slack_app_name(
             os.environ.get("AGENT_NAME", ""),
             os.environ.get("LANGSMITH_API_KEY") or os.environ.get("LANGCHAIN_API_KEY", ""),
-        )
+        ),
+        "icon": agent_icon_path(os.environ.get("AGENT_ICON", "")),
     },
     trigger_mode="thread",
 )
