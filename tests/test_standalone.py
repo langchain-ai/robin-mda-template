@@ -41,9 +41,10 @@ _OFFERED = [
     "glob",
     "grep",
     "execute",
-    "schedule",
+    "create_schedule",
     "list_schedules",
-    "cancel_schedule",
+    "update_schedule",
+    "delete_schedule",
 ]
 # What only Robin's hosted deployment offers.
 _HOSTED = ["/my-skills/", "/organization-skills/", "slack_reply", "open_pull_request", "browser"]

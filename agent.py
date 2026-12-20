@@ -15,6 +15,7 @@ from managed_deepagents import (
     ManagedServerRuntime,
     cached_agent,
     define_deep_agent,
+    schedule_tools,
 )
 from rt.backend import OpenSweBackend, RunContext
 from rt.graph import build_parts
@@ -26,7 +27,6 @@ from runtime_api.model_errors import set_model_failure_replies
 from standalone.backend import StandaloneBackend
 from standalone.model_failure_replies import MODEL_FAILURE_REPLIES
 from standalone.sandbox import with_github
-from tools.schedules import cancel_schedule, list_schedules, schedule
 
 configure_trace_policy(MIDDLEWARE_TRACE_POLICY)
 keep_span_bookkeeping_on_the_loop()
@@ -62,5 +62,5 @@ def agent(models: RunModels) -> DeepAgentDefinition:
         sandbox=_SANDBOX,
         subagents=_PARTS.sync_subagents(subagent_model),
         middleware=_PARTS.middleware,
-        tools=[schedule, list_schedules, cancel_schedule],
+        tools=[*schedule_tools()],
     )
