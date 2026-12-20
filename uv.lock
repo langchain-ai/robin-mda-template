@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.14"
 resolution-markers = [
     "python_full_version >= '3.15' and platform_python_implementation != 'PyPy'",
@@ -361,7 +361,7 @@ name = "cffi"
 version = "2.1.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "pycparser", marker = "implementation_name != 'PyPy'" },
+    { name = "pycparser", marker = "(python_full_version < '3.15' and implementation_name != 'PyPy') or (implementation_name != 'PyPy' and platform_python_implementation != 'PyPy')" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/9e/ef/008a1939e372c06329a3fce4279c02f328488f3526744906eeec3da7ad5f/cffi-2.1.1.tar.gz", hash = "sha256:dd31f52ea1086513bb9df30f8fcee9b8918323ae067a3d5b78bc826a000712be", size = 530807, upload-time = "2026-08-03T21:21:18.939Z" }
 wheels = [
@@ -1365,7 +1365,7 @@ wheels = [
 
 [[package]]
 name = "managed-deepagents"
-version = "0.11.6"
+version = "0.11.7.dev4"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "deepagents" },
@@ -1379,12 +1379,12 @@ dependencies = [
     { name = "typing-extensions" },
 ]
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/8f/ad/a89fae18bfed7c8f2683bca57de3cd02ba19dd58ba849a8fc4d8ce635d4d/managed_deepagents-0.11.6-py3-none-macosx_10_12_x86_64.whl", hash = "sha256:4d260045c8ca9d2d7b82b881e3e70306365c58181ad3d49e3d367ec44874598f", size = 3981331, upload-time = "2026-12-18T23:58:11.556Z" },
-    { url = "https://files.pythonhosted.org/packages/c6/fe/302492579331aaaf17f66bc34327ef6326e76d6dfcf7e1278a77e9384968/managed_deepagents-0.11.6-py3-none-macosx_11_0_arm64.whl", hash = "sha256:eabc38bc2362d4970469d7ed9e253ad8f041253291dd065e2032cc3ad5c8ae0f", size = 3706562, upload-time = "2026-12-18T23:58:14.585Z" },
-    { url = "https://files.pythonhosted.org/packages/92/ac/dd277207fad80dfbf2fe6731219de5c23dd8176477a16fc26171a1a6c341/managed_deepagents-0.11.6-py3-none-manylinux2014_aarch64.whl", hash = "sha256:d937bfa11aa8b86b8904d43d0402ebfb6aa424c593b9fc300f89361a0136813a", size = 4109698, upload-time = "2026-12-18T23:58:16.255Z" },
-    { url = "https://files.pythonhosted.org/packages/0f/de/5cb2995c478d46784cce22617edb7006024e109eb36ec02a8fb775baf097/managed_deepagents-0.11.6-py3-none-manylinux2014_x86_64.whl", hash = "sha256:c7848093a821aacf0354ac56ceda04c71ac71beb8c5ebf9980a46ad29609328c", size = 4431007, upload-time = "2026-12-18T23:58:18.106Z" },
-    { url = "https://files.pythonhosted.org/packages/51/d2/fd0db5a23b3312f3bc183307bd733c07652fb922c83743cc168ac714ea37/managed_deepagents-0.11.6-py3-none-win_amd64.whl", hash = "sha256:a6ada5321b1040bea22d07cb63234df0e27d5e6af98423732e05560a7f366f0f", size = 3731584, upload-time = "2026-12-18T23:58:19.936Z" },
-    { url = "https://files.pythonhosted.org/packages/36/bb/4c57893cb3fc5d883b00484954a4ee8039f04d4cfd9a5652b5136fd9f21c/managed_deepagents-0.11.6-py3-none-win_arm64.whl", hash = "sha256:4410bc89dc392ae93a640eecafea87a3ba77f2cc806e21659e7ec4bd1820b3cd", size = 3569563, upload-time = "2026-12-18T23:58:21.96Z" },
+    { url = "https://files.pythonhosted.org/packages/02/1f/114c906542ebbe9f095b4dc86a74b95e73285ab37500c585408baa692c04/managed_deepagents-0.11.7.dev4-py3-none-macosx_10_12_x86_64.whl", hash = "sha256:d2a9bbf3a51aac3a63caa9537ed99191d118b68f12ea6a3e4144d8fdfc961f3b", size = 3997763, upload-time = "2026-12-20T07:20:52.207Z" },
+    { url = "https://files.pythonhosted.org/packages/73/2c/87ce42828361e64f29b949a944c32019b44a2de6ab1b75b3f4a2e59a3ce4/managed_deepagents-0.11.7.dev4-py3-none-macosx_11_0_arm64.whl", hash = "sha256:47288147eaf3ac2079793ee22a97c83ad6397b33f9d3fbc2df997ad63914750d", size = 3723495, upload-time = "2026-12-20T07:20:54.891Z" },
+    { url = "https://files.pythonhosted.org/packages/c8/5c/e761910ef71f04a99403defd776866858577222fa16b53b7b76601946792/managed_deepagents-0.11.7.dev4-py3-none-manylinux2014_aarch64.whl", hash = "sha256:7755e544ae507b7b0f52c3cc7e858bb843a2996fd452a92912a56c0619d71460", size = 4125359, upload-time = "2026-12-20T07:20:56.61Z" },
+    { url = "https://files.pythonhosted.org/packages/9e/38/f1625c38d752b3669eb9c4d99ba4ea53f0f0254e9566d3810128e82bcd20/managed_deepagents-0.11.7.dev4-py3-none-manylinux2014_x86_64.whl", hash = "sha256:a4b74438d8bd39a36a24a7135285912401a2b5de16b0913a6d0127016cd4be1a", size = 4447370, upload-time = "2026-12-20T07:20:58.438Z" },
+    { url = "https://files.pythonhosted.org/packages/9f/8c/415359ba893fc9dd3aeb00314318a15cbf5770db9b426e3cbe90a03391bc/managed_deepagents-0.11.7.dev4-py3-none-win_amd64.whl", hash = "sha256:bc94cdeebf22d946232e2366a3a96487fb5f1c35d661cfef696795d0b6113362", size = 3748098, upload-time = "2026-12-20T07:21:00.128Z" },
+    { url = "https://files.pythonhosted.org/packages/f3/43/455392673aff091056cef420cc6bca6ef42bc6a94d368e39d7681404fa40/managed_deepagents-0.11.7.dev4-py3-none-win_arm64.whl", hash = "sha256:2f076cc0d3282556889437ba88532cb829252b1d7e3dd717c5534e9f20f519c9", size = 3586314, upload-time = "2026-12-20T07:21:01.82Z" },
 ]
 
 [[package]]
@@ -2430,7 +2430,7 @@ test = [
 
 [package.metadata]
 requires-dist = [
-    { name = "managed-deepagents", specifier = "==0.11.6" },
+    { name = "managed-deepagents", specifier = "==0.11.7.dev4" },
     { name = "open-swe-runtime", editable = "vendor/open-swe-runtime" },
 ]
 
