@@ -10,8 +10,6 @@ Mention it in Slack, it works in a sandbox, and it answers in the thread.
 1. Add `ANTHROPIC_API_KEY` to your workspace's secrets in LangSmith.
 1. Run `uv run mda deploy`.
 1. When it asks, create the Slack app and install it in your workspace.
-1. When it asks, create the GitHub App and install it on the repositories Robin may use.
-   Install it on one account only: Robin's commands fail until it is installed, and when it is installed on several.
 1. Invite Robin to a Slack channel and mention it.
 
 ## Inputs
@@ -36,8 +34,7 @@ The 4 characters in the default name come from a one-way hash of the deployment'
 
 ## Tools
 
-- **GitHub:** Robin clones, pushes and opens pull requests as its GitHub App, on the repositories the App is installed on, private ones included.
-  Anyone in your Slack workspace can have Robin push there, so pick those repositories with care and protect their main branches.
+- **GitHub:** Robin clones public repositories and hands back code changes as a patch.
 - **Tool kit:** each person connects their own tools in LangSmith, such as Notion or Linear.
   Set `TOOL_KIT_ID` in `.env` to a tool kit's ID to use that kit instead of each person's own.
   Robin uses them as that person, and asks them to connect a tool that is missing.
