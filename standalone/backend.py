@@ -76,6 +76,13 @@ _SANDBOX: Final = SandboxSpec(
 )
 
 
+def introduction(agent_name: str) -> str:
+    name = agent_name.strip()
+    if not name:
+        return "You are your team's agent in Slack."
+    return f"You are {name}, your team's agent in Slack."
+
+
 class StandaloneBackend:
     """What Robin's backend would answer this deployment's runs, from this process alone."""
 
@@ -104,7 +111,8 @@ class StandaloneBackend:
 
     @classmethod
     def from_files(cls) -> StandaloneBackend:
-        return cls(_PROMPT.read_text(encoding="utf-8").strip())
+        prompt = _PROMPT.read_text(encoding="utf-8").strip()
+        return cls(f"{introduction(os.environ.get('AGENT_NAME', ''))}\n{prompt}")
 
     def catalog(self, graph: Graph) -> Catalog:
         if graph != "agent":
