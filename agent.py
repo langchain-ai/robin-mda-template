@@ -25,6 +25,7 @@ from rt.tracing import MIDDLEWARE_TRACE_POLICY, keep_span_bookkeeping_on_the_loo
 from runtime_api.catalog import RunModels
 from runtime_api.model_errors import set_model_failure_replies
 from standalone.backend import StandaloneBackend
+from standalone.memory_scope import MemoryScopeMiddleware
 from standalone.model_failure_replies import MODEL_FAILURE_REPLIES
 
 configure_trace_policy(MIDDLEWARE_TRACE_POLICY)
@@ -59,6 +60,7 @@ def agent(models: RunModels) -> DeepAgentDefinition:
         # The Slack thread's sandbox, which MDA creates and keeps for the thread.
         sandbox=_PARTS.sandbox,
         subagents=_PARTS.sync_subagents(subagent_model),
-        middleware=_PARTS.middleware,
+        # First, so the run's memory scope is set before anything plans its catalog.
+        middleware=[MemoryScopeMiddleware(_BACKEND), *_PARTS.middleware],
         tools=[*schedule_tools()],
     )

@@ -4,7 +4,7 @@ version = "0.0.0"
 description = "Robin's coding agent as a Managed Deep Agent on its own, answering Slack with no Robin backend."
 requires-python = ">=3.14"
 dependencies = [
-    "managed-deepagents==0.11.6",
+    "managed-deepagents==0.11.7.dev7",
     # Robin's graph and runtime (open-swe/mda/rt), which this deployment plays.
     "open-swe-runtime",
 ]
@@ -19,7 +19,7 @@ test = [
 open-swe-runtime = { path = "vendor/open-swe-runtime", editable = true }
 
 [tool.ty.src]
-include = ["agent.py", "identity.py", "channels", "standalone", "tools", "tests"]
+include = ["agent.py", "identity.py", "memory.py", "channels", "standalone", "tools", "tests"]
 
 # The runtime installs as an editable package ty cannot follow; check against its source.
 [tool.ty.environment]
