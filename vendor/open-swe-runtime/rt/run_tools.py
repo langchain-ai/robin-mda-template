@@ -24,8 +24,11 @@ from langchain.agents.middleware import (
 )
 from langchain.agents.middleware.tool_search import DISPATCH_TOOL_NAME
 from langchain.agents.middleware.types import AgentState, ModelRequest, ModelResponse
+from langchain.tools import ToolRuntime
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import (
+    AnyMessage,
+    HumanMessage,
     SystemMessage,
     ToolCall,
     ToolMessage,
@@ -65,6 +68,7 @@ _TASK_TOOL: Final = "task"
 _EVAL_TOOL: Final = "eval"
 # Starts the id of the message listing the tools code mode calls.
 _CODE_TOOLS: Final = "code-tools:"
+_CODE_TOOLS_CONTEXT: Final = Provenance(kind="context", sender="run:code-tools")
 # The agent writes a tool result longer than TOOL_RESULT_INLINE_CHARS, `eval`'s included, to a
 # file. That is also the most read_file returns, and read_file pages only by whole lines, so a
 # longer line's tail is out of its reach. An eval cuts its result, and separately its console
@@ -91,7 +95,6 @@ _LISTED_BRIEFLY: Final = frozenset(
         "bind_repository",
         "bind_slack_channel",
         "bind_slack_channel_prefix",
-        "configure_execution_defaults",
         "create_automation",
         "create_project",
         "delete_automation",
@@ -107,13 +110,8 @@ _LISTED_BRIEFLY: Final = frozenset(
         "list_projects",
         "list_slack_bots",
         "listen_events",
-        "manage_feature_flags",
         "manage_model_defaults",
-        "manage_review_approval_mode",
         "manage_review_apps",
-        "manage_review_repos",
-        "manage_review_shadow",
-        "manage_sandbox_github_budget",
         "merge_expedited_pr",
         "output_iframe",
         "patch_settings",
@@ -122,7 +120,6 @@ _LISTED_BRIEFLY: Final = frozenset(
         "propose_review_comment",
         "publish_app",
         "publish_execution_image",
-        "read_execution_defaults",
         "read_execution_image",
         "read_settings",
         "read_usage",
@@ -257,7 +254,7 @@ class RunTools:
                 *in_code,
                 *(
                     t
-                    for t in tools
+                    for t in self.by_name.values()
                     if t.name in catalog.also_from_code
                     and t.name not in self.disabled
                     and t not in in_code
@@ -290,6 +287,31 @@ class RunTools:
         spec = self.subagents.get(subagent)
         searches = spec is not None and (spec.tools is None or SEARCH_TOOLS in spec.tools)
         return frozenset({DISPATCH_TOOL_NAME} | (set() if searches else {SEARCH_TOOLS}))
+
+    def withheld(self, state: Mapping[str, object], subagent: str | None) -> frozenset[str]:
+        """The tools a model call of the agent, or of ``subagent``, goes without: those the
+        run hides or leaves out, those the planned call hides, ``task`` in a run with no
+        subagents, and the tool search's tools it does without."""
+        hidden = self.hidden if subagent is None else self.excluded
+        planned = state.get("open_swe_call")
+        if isinstance(planned, dict):
+            hidden |= frozenset(ModelCall.model_validate(planned).hidden_tools)
+        if not self.subagents:
+            hidden |= {_TASK_TOOL}
+        return hidden | self.unsearched(subagent)
+
+    def direct_name(
+        self, name: str, graph_tools: Sequence[object], state: Mapping[str, object]
+    ) -> str | None:
+        """The tool code names as ``name`` that the agent's model call this turn offers it
+        as its own tool call, and that it may call, or None: the graph's ``graph_tools``
+        and the run's own, less what the call goes without."""
+        withheld = self.withheld(state, None) | self.disabled | {_EVAL_TOOL}
+        for tool in (*graph_tools, *self.offered):
+            own = getattr(tool, "name", None)
+            if own is not None and own not in withheld and name in {own, to_camel_case(own)}:
+                return own
+        return None
 
     async def connect(self) -> None:
         """Load the tools of the MCP servers the run connects to itself, once for the run.
@@ -381,17 +403,23 @@ class BackendTools:
     a call by name the run's tools don't have gets the same tool.
     """
 
-    def __init__(self, backend: OpenSweBackend) -> None:
+    def __init__(self, backend: OpenSweBackend, toolsets: RunToolsets) -> None:
         self._backend = backend
+        self._toolsets = toolsets
         self._tools: dict[str, BaseTool] = {}
 
     def tool(self, name: str) -> BaseTool:
         """The tool called as ``name``, whichever run calls it."""
         if name not in self._tools:
             self._tools[name] = backend_tool(
-                name, self._backend, self.resolve, self.close_code_names
+                name, self._backend, self.resolve, self.close_code_names, self.direct_name
             )
         return self._tools[name]
+
+    def direct_name(self, name: str, runtime: ToolRuntime) -> str | None:
+        """The tool the agent calls as ``name`` as its own tool call this turn, not from
+        code, or None. Code mode runs in the agent alone, never in a subagent."""
+        return self._toolsets.get().direct_name(name, runtime.tools, runtime.state)
 
     async def resolve(self, name: str) -> ToolSpec | None:
         """The tool the calling run calls as ``name``, caching only successful resolutions."""
@@ -461,18 +489,11 @@ class RunToolsMiddleware(AgentMiddleware):
     async def awrap_model_call(self, request: ModelRequest, handler: ModelHandler) -> ModelResponse:
         tools = await self._toolsets.load(request.state)
         if self._subagent is None:
-            hidden = tools.hidden
             own = tools.offered
         else:
-            hidden = tools.excluded
             spec = tools.subagents.get(self._subagent)
             own = [] if spec is None else tools.subagent_tools(spec)
-        planned = request.state.get("open_swe_call")
-        if isinstance(planned, dict):
-            hidden |= frozenset(ModelCall.model_validate(planned).hidden_tools)
-        if not tools.subagents:
-            hidden |= {_TASK_TOOL}
-        hidden |= tools.unsearched(self._subagent)
+        hidden = tools.withheld(request.state, self._subagent)
         offered = [
             self._described(tool, tools)
             if isinstance(tool, BaseTool) and tool.name in {_TASK_TOOL, SEARCH_TOOLS}
@@ -774,13 +795,43 @@ class RunCodeInterpreter(CodeInterpreterMiddleware):
         listing = self._listing().text
         if not listing or listing == latest_with_id(visible_messages(state), _CODE_TOOLS):
             return None
-        message = harness_message(
+        return {"messages": [self._listing_message(listing)]}
+
+    @staticmethod
+    def _listing_message(listing: str) -> HumanMessage:
+        return harness_message(
             listing,
             message_id=f"{_CODE_TOOLS}{uuid.uuid4()}",
             source="code_tools",
-            provenance=Provenance(kind="context", sender="run:code-tools"),
+            provenance=_CODE_TOOLS_CONTEXT,
         )
-        return {"messages": [message]}
+
+    def _model_messages(self, messages: list[AnyMessage], listing: str) -> list[AnyMessage]:
+        """Pin the current reference after a summary, otherwise keep it in place."""
+        projected: list[AnyMessage] = []
+        current: AnyMessage | None = None
+        position = 0
+        for message in messages:
+            message_id = message.id or ""
+            if (
+                message_id.startswith("run-guidance:")
+                and Provenance.of(message) == _CODE_TOOLS_CONTEXT
+            ):
+                continue
+            if message_id.startswith(_CODE_TOOLS):
+                current = message
+                position = len(projected)
+            else:
+                projected.append(message)
+        if not listing:
+            return projected
+        if current is None or current.text != listing:
+            current = self._listing_message(listing)
+            position = len(projected)
+        if projected and projected[0].additional_kwargs.get("lc_source") == "summarization":
+            position = 1
+        projected.insert(position, current)
+        return projected
 
     def _listing(self) -> _CodeToolsListing:
         """The tools code mode calls, as the message that lists them."""
@@ -834,18 +885,26 @@ class RunCodeInterpreter(CodeInterpreterMiddleware):
     async def awrap_model_call(self, request: ModelRequest, handler: ModelHandler) -> ModelResponse:
         if not await self._runs_code(request.state):
             tools = [tool for tool in request.tools if getattr(tool, "name", None) != _EVAL_TOOL]
-            return await handler(request.override(tools=tools))
+            messages = (
+                self._model_messages(request.messages, "")
+                if self._listed_in_messages
+                else request.messages
+            )
+            return await handler(request.override(tools=tools, messages=messages))
         if not self._listed_in_messages:
             return await super().awrap_model_call(request, handler)
         prompt = self._prepare_for_call(request)
-        reference = self._listing().reference
-        if reference:
-            prompt = prompt.removesuffix(reference).replace(
+        listing = self._listing()
+        if listing.reference:
+            prompt = prompt.removesuffix(listing.reference).replace(
                 "documented in the API reference below.",
-                'listed in the latest `<dynamic-context kind="run" id="code-tools">` message.',
+                'listed in the `<dynamic-context kind="run" id="code-tools">` message.',
             )
         return await handler(
-            request.override(system_message=self._extend(request.system_message, prompt))
+            request.override(
+                system_message=self._extend(request.system_message, prompt),
+                messages=self._model_messages(request.messages, listing.text),
+            )
         )
 
     async def aafter_agent(self, state: REPLState, runtime: Runtime) -> dict[str, object] | None:

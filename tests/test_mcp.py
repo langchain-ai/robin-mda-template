@@ -1,47 +1,55 @@
 import pytest
-from tools.mcp import platform_api_base, tool_kit_url
+from tools.mcp import tool_kit_servers, tool_kit_url
+
+KIT_ID = "0193f6a2-7c1e-7000-8000-000000000001"
 
 
 @pytest.mark.parametrize(
-    ("endpoint", "want"),
+    ("endpoint", "kit_id", "want"),
     [
         pytest.param(
-            "https://api.smith.langchain.com", "https://api.smith.langchain.com", id="saas"
+            "https://api.smith.langchain.com",
+            KIT_ID,
+            f"https://api.smith.langchain.com/v1/managed-tools/kits/{KIT_ID}/mcp",
+            id="saas",
         ),
         pytest.param(
-            "https://api.smith.langchain.com/", "https://api.smith.langchain.com", id="saas slash"
+            "https://api.smith.langchain.com/",
+            KIT_ID,
+            f"https://api.smith.langchain.com/v1/managed-tools/kits/{KIT_ID}/mcp",
+            id="saas slash",
         ),
-        pytest.param("https://smith.example/api/v1", "https://smith.example/api", id="self-hosted"),
         pytest.param(
-            "https://smith.example/api/v1/", "https://smith.example/api", id="self-hosted slash"
+            "https://smith.example/api/v1",
+            KIT_ID,
+            f"https://smith.example/api/v1/managed-tools/kits/{KIT_ID}/mcp",
+            id="self-hosted",
+        ),
+        pytest.param(
+            "https://smith.example/api/v1/",
+            KIT_ID,
+            f"https://smith.example/api/v1/managed-tools/kits/{KIT_ID}/mcp",
+            id="self-hosted slash",
         ),
     ],
 )
-def test_the_tool_kit_url_hangs_off_the_platform_api_base(endpoint: str, want: str) -> None:
-    assert platform_api_base(endpoint) == want
+def test_the_tool_kit_url_hangs_off_the_platform_api_base(
+    endpoint: str, kit_id: str, want: str
+) -> None:
+    assert tool_kit_url(endpoint, kit_id) == want
 
 
 @pytest.mark.parametrize(
     ("kit_id", "want"),
     [
         pytest.param(
-            "0193f5a2-7b1c-7d2e-9f30-4a5b6c7d8e9f",
-            "https://api.example/v1/managed-tools/kits/0193f5a2-7b1c-7d2e-9f30-4a5b6c7d8e9f/mcp",
-            id="kit id",
+            KIT_ID,
+            [f"https://api.smith.langchain.com/v1/managed-tools/kits/{KIT_ID}/mcp"],
+            id="kit made",
         ),
-        pytest.param(
-            " 0193F5A2-7B1C-7D2E-9F30-4A5B6C7D8E9F ",
-            "https://api.example/v1/managed-tools/kits/0193f5a2-7b1c-7d2e-9f30-4a5b6c7d8e9f/mcp",
-            id="kit id with spaces and capitals",
-        ),
-        pytest.param(None, "https://api.example/v1/managed-tools/kits/me/mcp", id="unset"),
-        pytest.param("", "https://api.example/v1/managed-tools/kits/me/mcp", id="empty"),
+        pytest.param("", [], id="no kit yet"),
     ],
 )
-def test_the_tool_kit_url_names_the_kit(kit_id: str | None, want: str) -> None:
-    assert tool_kit_url("https://api.example", kit_id) == want
-
-
-def test_a_tool_kit_id_that_is_not_a_uuid_fails() -> None:
-    with pytest.raises(ValueError):
-        tool_kit_url("https://api.example", "robin")
+def test_robin_gets_langsmith_tools_only_from_its_own_kit(kit_id: str, want: list[str]) -> None:
+    servers = tool_kit_servers("https://api.smith.langchain.com", kit_id)
+    assert [server["url"] for server in servers.values()] == want

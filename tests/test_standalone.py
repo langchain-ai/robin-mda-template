@@ -28,7 +28,7 @@ from runtime_api.loop import (
     SandboxGone,
 )
 from runtime_api.reports import REPORTS, Reports, ReportsTaken, item
-from standalone.backend import StandaloneBackend, introduction
+from standalone.backend import StandaloneBackend
 
 from tests.conftest import REPLIES, REQUESTS
 
@@ -48,21 +48,6 @@ _OFFERED = [
 ]
 # What only Robin's hosted deployment offers.
 _HOSTED = ["/my-skills/", "/organization-skills/", "slack_reply", "open_pull_request", "browser"]
-
-
-@pytest.mark.parametrize(
-    ("agent_name", "want"),
-    [
-        pytest.param("Jarvis", "You are Jarvis, your team's agent in Slack.", id="given name"),
-        pytest.param(
-            "  Jarvis  ", "You are Jarvis, your team's agent in Slack.", id="spaces around"
-        ),
-        pytest.param("", "You are your team's agent in Slack.", id="not set"),
-        pytest.param("   ", "You are your team's agent in Slack.", id="only spaces"),
-    ],
-)
-def test_the_agent_calls_itself_by_the_agent_name(agent_name: str, want: str) -> None:
-    assert introduction(agent_name) == want
 
 
 def test_the_prompt_starts_with_the_agent_name(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -85,12 +70,6 @@ def test_the_prompt_starts_with_the_agent_name(monkeypatch: pytest.MonkeyPatch) 
             "fireworks:accounts/fireworks/models/kimi-k3p1-pro",
             None,
             id="model_without_medium_effort",
-        ),
-        pytest.param(
-            "langsmith:moonshotai/Kimi-K3",
-            "langsmith:moonshotai/Kimi-K3",
-            None,
-            id="langsmith_hosted",
         ),
         pytest.param("xai:not-in-catalog", "xai:not-in-catalog", None, id="not_in_catalog"),
     ],

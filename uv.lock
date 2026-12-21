@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.14"
 resolution-markers = [
     "python_full_version >= '3.15' and platform_python_implementation != 'PyPy'",
@@ -361,7 +361,7 @@ name = "cffi"
 version = "2.1.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "pycparser", marker = "(python_full_version < '3.15' and implementation_name != 'PyPy') or (implementation_name != 'PyPy' and platform_python_implementation != 'PyPy')" },
+    { name = "pycparser", marker = "implementation_name != 'PyPy'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/9e/ef/008a1939e372c06329a3fce4279c02f328488f3526744906eeec3da7ad5f/cffi-2.1.1.tar.gz", hash = "sha256:dd31f52ea1086513bb9df30f8fcee9b8918323ae067a3d5b78bc826a000712be", size = 530807, upload-time = "2026-08-03T21:21:18.939Z" }
 wheels = [
@@ -1187,7 +1187,7 @@ wheels = [
 
 [[package]]
 name = "langchain-fireworks"
-version = "1.8.1"
+version = "1.8.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiohttp" },
@@ -1196,9 +1196,9 @@ dependencies = [
     { name = "openai" },
     { name = "requests" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/44/89/c0d9e304c919776ff7d903aa14af301558ab46f25e025a91da8278588f4f/langchain_fireworks-1.8.1.tar.gz", hash = "sha256:fdde9edf9c7cc6fd7360fd206636e10e9536876a57c2987432dd157c892ae450", size = 224139, upload-time = "2026-12-11T23:18:01.808Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f8/c9/ec2d846e24890fd9aa953a8914e3efa50387a815816082f0bca726e1b32a/langchain_fireworks-1.8.2.tar.gz", hash = "sha256:a5fec42a75337f507b81ecd4c7c735472c05e5f04624d2d505fc0e1180ffa95e", size = 225939, upload-time = "2026-12-18T14:50:26.243Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/59/3e/b227f92c4ad1e0c91ccaa72513f17828a1bb9ab688a6a438cfa2bbf15356/langchain_fireworks-1.8.1-py3-none-any.whl", hash = "sha256:65b004efdbb90d4b6e249fec7990f3739dddf9a4b2d993c6397b57c78511888f", size = 36477, upload-time = "2026-12-11T23:18:00.931Z" },
+    { url = "https://files.pythonhosted.org/packages/9a/1e/b9ef81ee88c60eac69ed915d2595d7a2b300c9521f84d9f4715072427760/langchain_fireworks-1.8.2-py3-none-any.whl", hash = "sha256:8de934139d9c7cae490db5b2553224c9e8e2bed791945e9bb69bb8e411f56bd8", size = 36698, upload-time = "2026-12-18T14:50:25.012Z" },
 ]
 
 [[package]]
@@ -1218,7 +1218,7 @@ wheels = [
 
 [[package]]
 name = "langchain-openai"
-version = "1.8.10"
+version = "1.8.11"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "certifi" },
@@ -1226,9 +1226,9 @@ dependencies = [
     { name = "openai" },
     { name = "tiktoken" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/7e/d3/940f665c6209ac96b6d3eeba7d610fb57bcf1f25998a1b8bac6ac5bce65a/langchain_openai-1.8.10.tar.gz", hash = "sha256:10417aff6366a9852cfb779ac657640a088344dab43a6273f5c8858dab801622", size = 2820754, upload-time = "2026-12-14T16:37:22.189Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/e9/a4/581fb33674b0e428911823cdb17681d0d439b918dc45a4556ef0752aa187/langchain_openai-1.8.11.tar.gz", hash = "sha256:5d7c6f546685d3c6226d0fee2ed1ee979b9c3562ede93f24d691aa69392e2a9d", size = 2824696, upload-time = "2026-12-17T23:51:47.284Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/4c/81/28c280d9ab68dca5620218b606e6eaa14f78fde5fcd8d8267527516379f7/langchain_openai-1.8.10-py3-none-any.whl", hash = "sha256:6d44725ae71b19dd5808571dd8aceeedfad62bc24232dbc39217562f86c64911", size = 161498, upload-time = "2026-12-14T16:37:20.866Z" },
+    { url = "https://files.pythonhosted.org/packages/ea/0d/58bcea6390e5996f6281279db84725545bb648f124fe3c9ddc6bfa3b68ef/langchain_openai-1.8.11-py3-none-any.whl", hash = "sha256:0c526ad2803b02a080cbb8fa26512bafa9fe663bfe7130a1154d1cecfd40c1f5", size = 162407, upload-time = "2026-12-17T23:51:45.646Z" },
 ]
 
 [[package]]
@@ -1245,7 +1245,7 @@ wheels = [
 
 [[package]]
 name = "langchain-quickjs"
-version = "0.4.2"
+version = "0.4.3"
 source = { editable = "vendor/langchain-quickjs" }
 dependencies = [
     { name = "bsdiff4" },
@@ -1259,10 +1259,10 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "bsdiff4", specifier = ">=1.3.0" },
-    { name = "deepagents", specifier = ">=0.7.49,<0.8.0" },
-    { name = "langchain", specifier = ">=1.6.0,<2.0.0" },
-    { name = "langchain-core", specifier = ">=1.9.4,<2.0.0" },
-    { name = "langgraph", specifier = ">=1.3.2,<2.0.0" },
+    { name = "deepagents", specifier = ">=0.7.53,<0.8.0" },
+    { name = "langchain", specifier = ">=1.7.0,<2.0.0" },
+    { name = "langchain-core", specifier = ">=1.9.5,<2.0.0" },
+    { name = "langgraph", specifier = ">=1.3.4,<2.0.0" },
     { name = "quickjs-rs", specifier = ">=0.4.0,<0.5.0" },
 ]
 
@@ -1365,7 +1365,7 @@ wheels = [
 
 [[package]]
 name = "managed-deepagents"
-version = "0.11.7.dev4"
+version = "0.11.6"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "deepagents" },
@@ -1379,12 +1379,12 @@ dependencies = [
     { name = "typing-extensions" },
 ]
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/02/1f/114c906542ebbe9f095b4dc86a74b95e73285ab37500c585408baa692c04/managed_deepagents-0.11.7.dev4-py3-none-macosx_10_12_x86_64.whl", hash = "sha256:d2a9bbf3a51aac3a63caa9537ed99191d118b68f12ea6a3e4144d8fdfc961f3b", size = 3997763, upload-time = "2026-12-20T07:20:52.207Z" },
-    { url = "https://files.pythonhosted.org/packages/73/2c/87ce42828361e64f29b949a944c32019b44a2de6ab1b75b3f4a2e59a3ce4/managed_deepagents-0.11.7.dev4-py3-none-macosx_11_0_arm64.whl", hash = "sha256:47288147eaf3ac2079793ee22a97c83ad6397b33f9d3fbc2df997ad63914750d", size = 3723495, upload-time = "2026-12-20T07:20:54.891Z" },
-    { url = "https://files.pythonhosted.org/packages/c8/5c/e761910ef71f04a99403defd776866858577222fa16b53b7b76601946792/managed_deepagents-0.11.7.dev4-py3-none-manylinux2014_aarch64.whl", hash = "sha256:7755e544ae507b7b0f52c3cc7e858bb843a2996fd452a92912a56c0619d71460", size = 4125359, upload-time = "2026-12-20T07:20:56.61Z" },
-    { url = "https://files.pythonhosted.org/packages/9e/38/f1625c38d752b3669eb9c4d99ba4ea53f0f0254e9566d3810128e82bcd20/managed_deepagents-0.11.7.dev4-py3-none-manylinux2014_x86_64.whl", hash = "sha256:a4b74438d8bd39a36a24a7135285912401a2b5de16b0913a6d0127016cd4be1a", size = 4447370, upload-time = "2026-12-20T07:20:58.438Z" },
-    { url = "https://files.pythonhosted.org/packages/9f/8c/415359ba893fc9dd3aeb00314318a15cbf5770db9b426e3cbe90a03391bc/managed_deepagents-0.11.7.dev4-py3-none-win_amd64.whl", hash = "sha256:bc94cdeebf22d946232e2366a3a96487fb5f1c35d661cfef696795d0b6113362", size = 3748098, upload-time = "2026-12-20T07:21:00.128Z" },
-    { url = "https://files.pythonhosted.org/packages/f3/43/455392673aff091056cef420cc6bca6ef42bc6a94d368e39d7681404fa40/managed_deepagents-0.11.7.dev4-py3-none-win_arm64.whl", hash = "sha256:2f076cc0d3282556889437ba88532cb829252b1d7e3dd717c5534e9f20f519c9", size = 3586314, upload-time = "2026-12-20T07:21:01.82Z" },
+    { url = "https://files.pythonhosted.org/packages/8f/ad/a89fae18bfed7c8f2683bca57de3cd02ba19dd58ba849a8fc4d8ce635d4d/managed_deepagents-0.11.6-py3-none-macosx_10_12_x86_64.whl", hash = "sha256:4d260045c8ca9d2d7b82b881e3e70306365c58181ad3d49e3d367ec44874598f", size = 3981331, upload-time = "2026-12-18T23:58:11.556Z" },
+    { url = "https://files.pythonhosted.org/packages/c6/fe/302492579331aaaf17f66bc34327ef6326e76d6dfcf7e1278a77e9384968/managed_deepagents-0.11.6-py3-none-macosx_11_0_arm64.whl", hash = "sha256:eabc38bc2362d4970469d7ed9e253ad8f041253291dd065e2032cc3ad5c8ae0f", size = 3706562, upload-time = "2026-12-18T23:58:14.585Z" },
+    { url = "https://files.pythonhosted.org/packages/92/ac/dd277207fad80dfbf2fe6731219de5c23dd8176477a16fc26171a1a6c341/managed_deepagents-0.11.6-py3-none-manylinux2014_aarch64.whl", hash = "sha256:d937bfa11aa8b86b8904d43d0402ebfb6aa424c593b9fc300f89361a0136813a", size = 4109698, upload-time = "2026-12-18T23:58:16.255Z" },
+    { url = "https://files.pythonhosted.org/packages/0f/de/5cb2995c478d46784cce22617edb7006024e109eb36ec02a8fb775baf097/managed_deepagents-0.11.6-py3-none-manylinux2014_x86_64.whl", hash = "sha256:c7848093a821aacf0354ac56ceda04c71ac71beb8c5ebf9980a46ad29609328c", size = 4431007, upload-time = "2026-12-18T23:58:18.106Z" },
+    { url = "https://files.pythonhosted.org/packages/51/d2/fd0db5a23b3312f3bc183307bd733c07652fb922c83743cc168ac714ea37/managed_deepagents-0.11.6-py3-none-win_amd64.whl", hash = "sha256:a6ada5321b1040bea22d07cb63234df0e27d5e6af98423732e05560a7f366f0f", size = 3731584, upload-time = "2026-12-18T23:58:19.936Z" },
+    { url = "https://files.pythonhosted.org/packages/36/bb/4c57893cb3fc5d883b00484954a4ee8039f04d4cfd9a5652b5136fd9f21c/managed_deepagents-0.11.6-py3-none-win_arm64.whl", hash = "sha256:4410bc89dc392ae93a640eecafea87a3ba77f2cc806e21659e7ec4bd1820b3cd", size = 3569563, upload-time = "2026-12-18T23:58:21.96Z" },
 ]
 
 [[package]]
@@ -1693,11 +1693,11 @@ requires-dist = [
     { name = "jinja2", specifier = ">=3.1.6" },
     { name = "langchain", extras = ["mcp"], specifier = ">=1.7.0" },
     { name = "langchain-anthropic", specifier = ">=1.9.1" },
-    { name = "langchain-fireworks", specifier = ">=1.8.1,<2.0.0" },
+    { name = "langchain-fireworks", specifier = ">=1.8.2,<2.0.0" },
     { name = "langchain-google-genai", specifier = ">=4.6.0" },
-    { name = "langchain-openai", specifier = ">=1.8.10,<2.0.0" },
+    { name = "langchain-openai", specifier = ">=1.8.11,<2.0.0" },
     { name = "langchain-quickjs", editable = "vendor/langchain-quickjs" },
-    { name = "langsmith", specifier = ">=0.17.0" },
+    { name = "langsmith", specifier = ">=0.18.0" },
     { name = "managed-deepagents", specifier = ">=0.10.4" },
     { name = "markdownify", specifier = "==1.2.3" },
     { name = "mcp", specifier = ">=2.2.0" },
@@ -2430,7 +2430,7 @@ test = [
 
 [package.metadata]
 requires-dist = [
-    { name = "managed-deepagents", specifier = "==0.11.7.dev4" },
+    { name = "managed-deepagents", specifier = "==0.11.6" },
     { name = "open-swe-runtime", editable = "vendor/open-swe-runtime" },
 ]
 

@@ -8,6 +8,7 @@ Mention it in Slack, it works in a sandbox, and it answers in the thread.
 1. Add `LANGSMITH_ENDPOINT` and `LANGSMITH_WORKSPACE_ID` to `.env` in this folder.
    Outside US prod, also add `LANGSMITH_GATEWAY_BASE_URL`, for example `https://dev.gateway.smith.langchain.com`.
 1. Add `ANTHROPIC_API_KEY` to your workspace's secrets in LangSmith.
+1. Add `TOOL_KIT_ID` to `.env`: the ID of a tool kit you made in LangSmith for Robin, such as one with Linear and Notion.
 1. Run `uv run mda deploy`.
 1. When it asks, create the Slack app and install it in your workspace.
 1. Invite Robin to a Slack channel and mention it.
@@ -15,29 +16,30 @@ Mention it in Slack, it works in a sandbox, and it answers in the thread.
 ## Inputs
 
 The template reads these variables when it builds and when it runs.
+LangSmith's agent setup sets them at deploy; set them in `.env` when you deploy by hand.
 
 | Variable | What it sets | Without it |
 | --- | --- | --- |
-| `AGENT_NAME` | The name the agent calls itself, and the Slack app's name, cut to Slack's 35 characters. | `langchain-ai-robin-` and 4 characters that differ for each deployment, such as `langchain-ai-robin-3f9a` |
-| `TOOL_KIT_ID` | The tool kit Robin uses. | Each person's own tools |
+| `AGENT_NAME` | The name the agent calls itself, and the Slack app's name, cut to Slack's 35 characters. | `Assistant` |
+| `TOOL_KIT_ID` | The tool kit Robin uses. | No tools from LangSmith |
 | `LANGSMITH_GATEWAY_BASE_URL` | The model gateway. | The US prod gateway |
-| `MODEL_ID` | The model every run calls through the gateway, as `provider:model`, for example `langsmith:moonshotai/Kimi-K3` or `openai:gpt-6.2-sol`. Use `langsmith` for LangSmith-hosted models, or `anthropic`, `openai`, `fireworks` or `xai` with the provider's key in your workspace's secrets. | `anthropic:claude-opus-5-5` |
+| `MODEL_ID` | The model every run calls through the gateway, as `provider:model`, for example `openai:gpt-6.2-sol`. The provider is `anthropic`, `openai`, `fireworks` or `xai`, and its key must be in your workspace's secrets. | `anthropic:claude-opus-5-5` |
+| `AGENT_ICON` | The Slack app's icon: one of the 16 presets in `channels/icons/`, named `<bird>-<style>` (birds `jay`, `puffin`, `kiwi`, `tawny`, `swift`, `heron`, `gentoo`, `emperor`; styles `light`, `dark`). Any other value stops the build with the list. | `jay-light` |
 
 `template.json` tells LangSmith's agent setup what to set:
 
-- `deploy_variables`: the variable that takes each value the setup knows (`agent_name`, `tool_kit_id`, `gateway_base_url`, `model`).
+- `deploy_variables`: the variable that takes each value the setup knows (`agent_name`, `agent_icon`, `tool_kit_id`, `gateway_base_url`, `model`).
 - `tool_kit.servers`: the servers the setup puts in the tool kit it makes for `TOOL_KIT_ID`.
 - `build_variables`: the deployment variables this code reads while LangSmith builds it.
-  The Slack app's name is set at build, so `AGENT_NAME` is listed.
-
-The 4 characters in the default name come from a one-way hash of the deployment's LangSmith API key, so they stay the same on every build and do not reveal the key.
+  The build gives the code no other variable.
+  The Slack app's name and icon are set at build, so `AGENT_NAME` and `AGENT_ICON` are listed.
 
 ## Tools
 
 - **GitHub:** Robin clones public repositories and hands back code changes as a patch.
-- **Tool kit:** each person connects their own tools in LangSmith, such as Notion or Linear.
-  Set `TOOL_KIT_ID` in `.env` to a tool kit's ID to use that kit instead of each person's own.
-  Robin uses them as that person, and asks them to connect a tool that is missing.
+- **Tool kit:** the tool kit `TOOL_KIT_ID` names.
+  Robin uses each tool as the person who asked, and asks them to connect a tool that is missing.
+  Without `TOOL_KIT_ID`, Robin has no tools from LangSmith.
 - **Schedules:** ask Robin to follow up later or to repeat a task.
   These are the MDA SDK's schedule tools: each schedule belongs to the person who asked, so someone who hasn't linked their Slack account to LangSmith can't make one.
 
@@ -59,10 +61,5 @@ To change what it says, add your own reply by cause to `standalone/model_failure
 ## Test
 
 ```bash
-make -C ../.. robin-slack-test
+uv run --group test pytest
 ```
-
-## Where the code comes from
-
-This repository is built from `open-swe/templates/robin-slack` in langchainplus.
-`vendor/` holds Robin's runtime from the same commit, named in `vendor/MONOREPO_COMMIT`.

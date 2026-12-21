@@ -1,10 +1,8 @@
-"""The tools this deployment uses in LangSmith: the tool kit named by ``TOOL_KIT_ID``, or each
-person's own tool kit when it is unset."""
+"""The tools each run can use in LangSmith: Robin's tool kit, used as the person who asked."""
 
 import os
-import uuid
 
-from managed_deepagents import define_mcp
+from managed_deepagents import HttpMcpServerConfig, SseMcpServerConfig, define_mcp
 
 
 def platform_api_base(endpoint: str) -> str:
@@ -15,22 +13,29 @@ def platform_api_base(endpoint: str) -> str:
     return base
 
 
-def tool_kit_url(api_base: str, kit_id: str | None) -> str:
-    """The MCP URL of tool kit ``kit_id``, or of the caller's own kit when it is unset."""
-    kit = str(uuid.UUID(kit_id.strip())) if kit_id and kit_id.strip() else "me"
-    return f"{api_base}/v1/managed-tools/kits/{kit}/mcp"
+def tool_kit_url(endpoint: str, kit_id: str) -> str:
+    """The MCP URL of the tool kit ``kit_id``."""
+    return f"{platform_api_base(endpoint)}/v1/managed-tools/kits/{kit_id}/mcp"
 
 
-_LANGSMITH_API = platform_api_base(
-    os.environ.get("LANGSMITH_ENDPOINT", "https://api.smith.langchain.com")
-)
-
-mcp = define_mcp(
-    servers={
+def tool_kit_servers(
+    endpoint: str, kit_id: str
+) -> dict[str, HttpMcpServerConfig | SseMcpServerConfig]:
+    """The tool kit ``kit_id`` names, as an MCP server; none when it is empty."""
+    if not kit_id:
+        return {}
+    return {
         "langsmith": {
             "transport": "http",
-            "url": tool_kit_url(_LANGSMITH_API, os.environ.get("TOOL_KIT_ID")),
+            "url": tool_kit_url(endpoint, kit_id),
             "auth": "langsmith",
         },
-    },
+    }
+
+
+mcp = define_mcp(
+    servers=tool_kit_servers(
+        os.environ.get("LANGSMITH_ENDPOINT", "https://api.smith.langchain.com"),
+        os.environ.get("TOOL_KIT_ID", ""),
+    ),
 )
