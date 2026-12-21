@@ -60,7 +60,6 @@ def agent(models: RunModels) -> DeepAgentDefinition:
         # The Slack thread's sandbox, which MDA creates and keeps for the thread.
         sandbox=_PARTS.sandbox,
         subagents=_PARTS.sync_subagents(subagent_model),
-        # First, so the run's memory scope is set before anything plans its catalog.
         middleware=[MemoryScopeMiddleware(_BACKEND), *_PARTS.middleware],
         tools=[*schedule_tools()],
     )

@@ -128,11 +128,9 @@ class StandaloneBackend:
         key = self._run_id()
         with self._scopes_lock:
             scope = self._scopes.get(key) if key else None
-        # A run whose scope wasn't set uses no memory.
         return self._catalog.model_copy(update={"memory": scope})
 
     def set_memory_scope(self, scope: MemoryScope) -> None:
-        """The memory scope of the run in progress (``standalone.memory_scope``)."""
         key = self._run_id()
         if not key:
             return

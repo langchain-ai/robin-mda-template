@@ -1,10 +1,5 @@
-"""Robin's memory: each person's own layer and Robin's shared layer, mounted wherever only
-people in the company can see the conversation. MDA mounts a person's layer only for that
-person. What each run may read and save is ``rt.memory_policy``'s.
-
-MDA reads memory from the project root, so this is the deployment's copy of Robin's
-``memory.py`` (``vendor/open-swe-runtime/memory.py``), which it shadows; ``rt`` imports
-``INTERNAL_CHANNEL_PROVIDER`` from it."""
+"""Robin's memory, copied from ``vendor/open-swe-runtime/memory.py``: MDA reads it from the
+project root."""
 
 from typing import Final
 

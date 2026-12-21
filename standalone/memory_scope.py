@@ -1,9 +1,4 @@
-"""Each run's memory scope, from who MDA verified can read its conversation.
-
-Robin's backend gives every run a scope; this deployment has none, so the first
-middleware works it out from the run's thread and hands it to the stand-in backend,
-which puts it in the run's catalog for ``rt.memory_policy`` to check.
-"""
+"""Each run's memory scope, from the conversation kind MDA verified."""
 
 from typing import TYPE_CHECKING, Any
 
@@ -19,9 +14,7 @@ _EXTERNAL = MemoryScope(thread="external")
 
 
 def memory_scope(thread: ManagedThread | None, person: str | None) -> MemoryScope:
-    """``public`` for a public channel, ``other`` for any other conversation Slack confirmed
-    only the company can read, and ``external`` for everything else, including a DM that
-    isn't with ``person``."""
+    """``public``/``other`` only where Slack confirmed the conversation isn't shared."""
     origin = thread.origin if thread is not None else None
     kind = origin.conversation_kind if origin is not None else None
     if kind is None or kind["provider"] != "slack" or kind.get("is_ext_shared") is not False:
@@ -43,8 +36,7 @@ def _person(runtime: object) -> str | None:
 
 
 class MemoryScopeMiddleware(AgentMiddleware):
-    """Sets the run's scope before anything plans its catalog. It goes first, and sets it on
-    each hook a run can start or resume at."""
+    """Sets the run's scope on the backend; goes first in the middleware."""
 
     def __init__(self, backend: StandaloneBackend) -> None:
         super().__init__()
