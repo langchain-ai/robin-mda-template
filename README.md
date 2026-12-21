@@ -114,3 +114,7 @@ To change what it says, add your own reply by cause to `standalone/model_failure
 ```bash
 uv run --group test pytest
 ```
+
+## License
+
+[MIT](LICENSE)
