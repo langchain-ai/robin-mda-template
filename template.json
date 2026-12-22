@@ -9,7 +9,26 @@
     "agent_icon": "AGENT_ICON"
   },
   "tool_kit": {
-    "servers": ["linear", "notion", "slack"]
+    "servers": ["linear", "notion", "slack"],
+    "default_server_candidates": [
+      "gmail",
+      "google_calendar",
+      "google_drive",
+      "google_docs",
+      "google_sheets",
+      "github",
+      "sentry",
+      "atlassian",
+      "grafana_cloud",
+      "posthog",
+      "launchdarkly",
+      "hex",
+      "granola",
+      "wispr_flow",
+      "tavily",
+      "zapier",
+      "context7"
+    ]
   },
   "build_variables": ["AGENT_NAME", "AGENT_ICON"]
 }
