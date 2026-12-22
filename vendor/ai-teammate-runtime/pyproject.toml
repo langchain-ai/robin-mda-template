@@ -1,7 +1,7 @@
 [project]
-name = "open-swe-runtime"
+name = "ai-teammate-runtime"
 version = "0.0.0"
-description = "Robin's coding agent and pull request reviewer as one Managed Deep Agent; the Robin backend serves their tools."
+description = "Shared graph and middleware for Managed Agents."
 requires-python = ">=3.14"
 dependencies = [
     "managed-deepagents>=0.10.4",
@@ -28,7 +28,7 @@ dependencies = [
     # the versions it runs.
     "markdownify==1.2.3",
     "pydantic>=2.11",
-    "open-swe-runtime-api",
+    "ai-teammate-runtime-api",
 ]
 
 # Not `dev`, which uv installs by default: deploys stay without test tooling.
@@ -38,17 +38,13 @@ test = [
     "pytest-asyncio>=1.4.0",
 ]
 
-# The SDK as it is in this checkout of langchainplus (sdks/managed-deepagents), so Robin
-# runs MDA main. The backend's pyproject.toml installs the same source (vendor/README.md).
 [tool.uv.sources]
-# The code mode, vendored so Robin can change it before upstream does.
+# Vendored code-mode runtime.
 langchain-quickjs = { path = "../langchain-quickjs", editable = true }
 # Shared with the backend; `mda build` bundles it as a local package.
-open-swe-runtime-api = { path = "../open-swe-runtime-api", editable = true }
+ai-teammate-runtime-api = { path = "../ai-teammate-runtime-api", editable = true }
 
-# What another deployment root installs to play Robin's graph (rt.graph), such as
-# templates/robin-slack: the runtime, its memory layers and the prompts it renders, beside it as here.
-# This deployment's build installs none of it and runs it from its own root.
+# Package the runtime, memory layers and prompts together.
 [tool.setuptools]
 py-modules = ["memory"]
 

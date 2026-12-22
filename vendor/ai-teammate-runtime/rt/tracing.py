@@ -107,7 +107,7 @@ def trace_run_in(project: str | None) -> None:
     )
 
 
-_HARNESS: Final[dict[str, JsonValue]] = {"ls_harness_name": "robin", "ls_agent_runtime": "robin"}
+_HARNESS: Final[dict[str, JsonValue]] = {"ls_harness_name": "ai-teammate", "ls_agent_runtime": "ai-teammate"}
 _ROOT_AGENT: Final[dict[str, JsonValue]] = {**_HARNESS, "ls_agent_type": "root"}
 
 _ENVIRONMENTS: Final = {
