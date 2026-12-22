@@ -40,6 +40,10 @@ class ModelCallTimeoutError(TimeoutError):
     The backend's run-complete webhook reads this class name as a provider timeout.
     """
 
+    def __init__(self, message: str, *, retry_same_model: bool = True) -> None:
+        super().__init__(message)
+        self.retry_same_model = retry_same_model
+
 
 class ModelOutput(AsyncCallbackHandler):
     """Track output locally to a model call, never across runs or concurrent calls."""
@@ -127,13 +131,15 @@ def _delivered(chunk: object) -> str:
         return "text"
     blocks = message.content if isinstance(message.content, list) else []
     for block in blocks:
-        if not isinstance(block, dict) or block.get("type") != "reasoning":
+        if not isinstance(block, dict):
             continue
-        # A ``responses/v1`` summary delta, or a standard reasoning block.
-        summary = block.get("summary")
-        parts = summary if isinstance(summary, list) else []
-        if block.get("reasoning") or any(isinstance(p, dict) and p.get("text") for p in parts):
+        if block.get("type") == "thinking" and block.get("thinking"):
             return "reasoning"
+        if block.get("type") == "reasoning":
+            summary = block.get("summary")
+            parts = summary if isinstance(summary, list) else []
+            if block.get("reasoning") or any(isinstance(p, dict) and p.get("text") for p in parts):
+                return "reasoning"
     return "empty"
 
 
@@ -295,6 +301,8 @@ class ModelRetriesMiddleware(AgentMiddleware):
                 # A second attempt that also outlives its deadline, or again hears nothing
                 # back, goes to the fallback. A stream that stalls after its first chunk
                 # retries as before.
+                if isinstance(exc, ModelCallTimeoutError) and not exc.retry_same_model:
+                    raise
                 deadline = isinstance(exc, ModelCallTimeoutError) or is_first_chunk_deadline(
                     request.model, exc
                 )

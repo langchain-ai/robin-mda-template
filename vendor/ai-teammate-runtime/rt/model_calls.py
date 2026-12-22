@@ -8,6 +8,7 @@ run with nothing for the retry or the fallback to react to. langchain-openai and
 langchain-anthropic's ``stream_chunk_timeout`` ends only a stream that sends no events at
 all: any provider event restarts it, even one the integration drops without output. A
 main-agent OpenAI attempt is also cut once its stream stops delivering output.
+Gemini attempts are cut if they never start delivering output.
 Anthropic's prompt cache is marked here too, where the call's real model is known.
 
 A call the provider fails transiently goes again, alternating between the call's
@@ -38,6 +39,7 @@ import re
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager, suppress
+from contextvars import ContextVar
 from datetime import timedelta
 from typing import Any, Final
 
@@ -93,7 +95,7 @@ from rt.model_retries import (
     ModelRetriesMiddleware,
     watching,
 )
-from rt.models import calls_openai
+from rt.models import calls_google_genai, calls_openai
 from rt.prompts import prompt
 from rt.tracing import TurnTrace
 
@@ -101,10 +103,11 @@ logger = logging.getLogger(__name__)
 
 # One attempt on one model, its own retries and reasoning included.
 MODEL_CALL_TIMEOUT_SECONDS: Final = 900.0
-# Each main-agent attempt on OpenAI within that. Its replies finish well inside it; one
-# still streaming past it has run away (the same request, retried, answers in seconds).
+GEMINI_FIRST_OUTPUT_SECONDS: Final = 120.0
+_CAN_SWITCH_MODELS: Final[ContextVar[bool]] = ContextVar("can_switch_models", default=False)
+# Each main-agent attempt on OpenAI within the overall deadline. Its replies finish well
+# inside it; one still streaming past it has run away (a retry answers in seconds).
 # Its output keeps arriving, so ``stream_chunk_timeout`` never ends it; this does.
-# Other providers' long replies are real, so their attempts have no deadline of their own.
 OPENAI_ATTEMPT_TIMEOUT_SECONDS: Final = 150.0
 # How long such an attempt's stream may go without text, a reasoning summary or a tool
 # call before it is cut, within that deadline. A stream can keep sending events that
@@ -554,7 +557,10 @@ async def call_with_fallback(
                 if delay > 0:
                     await asyncio.sleep(delay)
             made += 1
-            with output.tracking():
+            can_switch = attempt < len(schedule) and (
+                fallback_unbuilt or fallback_request is not None
+            )
+            with output.tracking(), _CAN_SWITCH_MODELS.set(can_switch):
                 async with asyncio.timeout_at(deadline):
                     return await handler(attempt_request)
         except Exception as exc:
@@ -1404,6 +1410,52 @@ class _WhitespaceRunaway(AsyncCallbackHandler):
                     self._observe_args((run_id, (_CUSTOM_TOOL_CALL_TYPE, block.get("index"))), raw)
 
 
+class GeminiFirstOutputTimeoutMiddleware(AgentMiddleware):
+    """Fail over when a Gemini stream never delivers text, thinking or a tool call."""
+
+    def __init__(self, timeout_seconds: float) -> None:
+        super().__init__()
+        self._timeout_seconds = timeout_seconds
+
+    async def awrap_model_call(
+        self,
+        request: ModelRequest,
+        handler: Callable[[ModelRequest], Awaitable[ModelResponse]],
+    ) -> ModelResponse:
+        if not calls_google_genai(request.model):
+            return await handler(request)
+
+        stall = asyncio.timeout(self._timeout_seconds)
+
+        def received_output() -> None:
+            if progress.delivered and stall.when() is not None and not stall.expired():
+                stall.reschedule(None)
+
+        progress = ModelProgress(received_output)
+        try:
+            async with stall:
+                with watching(progress):
+                    return await handler(request)
+        except TimeoutError as exc:
+            if not stall.expired():
+                raise
+            logger.warning(
+                "Gemini model attempt sent no output",
+                extra={
+                    "model_attempt_cut": {
+                        "reason": "first_output",
+                        "model": getattr(_chat_model(request.model), "model", None),
+                        "first_output_seconds": self._timeout_seconds,
+                        **progress.report(),
+                    },
+                },
+            )
+            raise ModelCallTimeoutError(
+                f"Gemini model attempt sent no output for {self._timeout_seconds}s",
+                retry_same_model=not _CAN_SWITCH_MODELS.get(),
+            ) from exc
+
+
 class OpenAIAttemptTimeoutMiddleware(ModelCallTimeoutMiddleware):
     """Fail an attempt on OpenAI past its deadline, or if its stream stops delivering
     output or its tool arguments run away into whitespace, so it retries on OpenAI.
@@ -1549,6 +1601,7 @@ def model_call_guards(
         ModelCallTimeoutMiddleware(timeout_seconds),
         MalformedToolCallMiddleware(subagent=subagent),
         ModelRetriesMiddleware(),
+        GeminiFirstOutputTimeoutMiddleware(GEMINI_FIRST_OUTPUT_SECONDS),
         *([] if subagent else [OpenAIAttemptTimeoutMiddleware()]),
         (AnthropicPromptCachingMiddleware if subagent else _RunPromptCaching)(
             ttl=PROMPT_CACHE_TTL, unsupported_model_behavior="ignore"
