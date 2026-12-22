@@ -155,6 +155,13 @@ class FileToolsMiddleware(AgentMiddleware):
         )
 
     def _described_tool(self, tool: BaseTool) -> BaseTool:
+        if tool.name == "ls":
+            return tool.model_copy(
+                update={
+                    "description": "List the files in a directory to discover unknown paths. "
+                    "For a known path, use read_file directly without listing first."
+                }
+            )
         if tool.name != "execute":
             return tool
         description = tool.description
@@ -235,18 +242,16 @@ class FileToolsMiddleware(AgentMiddleware):
         request: ModelRequest,
         handler: Callable[[ModelRequest], Awaitable[ModelResponse]],
     ) -> ModelResponse:
-        if self._shell_search or self._background_execute:
-            request = request.override(
-                tools=[
-                    self._described_tool(tool) if isinstance(tool, BaseTool) else tool
-                    for tool in request.tools
-                ]
-            )
+        tools = [
+            self._described_tool(tool) if isinstance(tool, BaseTool) else tool
+            for tool in request.tools
+        ]
         self._sandbox_tools.update(
             (tool.name, tool)
-            for tool in request.tools
+            for tool in tools
             if isinstance(tool, BaseTool) and tool.name in FILE_TOOLS
         )
+        request = request.override(tools=tools)
         # What the last calls changed is fingerprinted while the model works.
         turn_git(self._backend.run).settle()
         return await handler(request)
