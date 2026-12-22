@@ -277,8 +277,9 @@ LISTED_SPECS: Final = ListedSpecs(64)
 _SUMMARIZATION_EVENT: Final = "_summarization_event"
 
 
-def _strip_large_media(message: HumanMessage) -> HumanMessage:
-    """Drop inline base64/data-URL bytes ``prepare`` never reads, preserving block types."""
+def _strip_large_media(message: HumanMessage, *, files: bool) -> HumanMessage:
+    """Drop inline base64/data-URL bytes ``prepare`` never reads, preserving block types:
+    an image's, and with ``files`` a file's."""
     content = message.content
     if not isinstance(content, list):
         return message
@@ -288,6 +289,9 @@ def _strip_large_media(message: HumanMessage) -> HumanMessage:
         if isinstance(block, dict) and block.get("type") in {"image", "image_url"}:
             changed = True
             slimmed.append({"type": "image"})
+        elif files and isinstance(block, dict) and block.get("type") == "file":
+            changed = True
+            slimmed.append({"type": "file"})
         else:
             slimmed.append(block)
     return message.model_copy(update={"content": slimmed}) if changed else message
@@ -299,6 +303,7 @@ def prepare_call[Call: RunCall](
     state: Mapping[str, object],
     *,
     graph: Graph,
+    files_in_sandbox: bool = False,
     **extra: JsonValue,
 ) -> Call:
     """A ``Prepare`` call carrying only what the backend's preparation actually reads.
@@ -306,7 +311,9 @@ def prepare_call[Call: RunCall](
     Agent preparation only reads visible human messages (opening request, latest sender,
     dynamic-context hashes, and whether an image block is present), never AI replies,
     tool outputs, or image bytes. Sending only those avoids serializing megabytes of
-    conversation history on long threads.
+    conversation history on long threads. A run that reads a person's attached files in
+    its sandbox (``files_in_sandbox``, ``Catalog.thread_held_by_mda``) sends no file bytes
+    either.
     """
     messages = _messages(state.get("messages"))
     held = held_state(state)
@@ -315,7 +322,11 @@ def prepare_call[Call: RunCall](
         cutoff = event.get("cutoff_index") if isinstance(event, Mapping) else None
         if isinstance(cutoff, int) and cutoff > 0:
             messages = messages[cutoff:]
-        messages = [_strip_large_media(m) for m in messages if isinstance(m, HumanMessage)]
+        messages = [
+            _strip_large_media(m, files=files_in_sandbox)
+            for m in messages
+            if isinstance(m, HumanMessage)
+        ]
         held = {
             key: value
             for key, value in held.items()

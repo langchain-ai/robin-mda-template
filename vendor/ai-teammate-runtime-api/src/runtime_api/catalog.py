@@ -532,6 +532,11 @@ class Catalog(BaseModel):
     # Pre-computed ``Prepared`` payload when the backend readied the turn during ``start_run``,
     # eliminating the separate ``/agent-api/prepare`` round trip from MDA.
     prepared: dict[str, JsonValue] | None = None
+    # Whether the run's thread is one smith-go created, which MDA alone holds (the run's
+    # signed configurable marks it ``thread_held_by_mda``): the backend writes the files a
+    # person attaches into its sandbox, where the run reads them, so neither its model
+    # calls nor its preparation carry their file blocks.
+    thread_held_by_mda: bool = False
 
     def names_only(self) -> Catalog:
         """This catalog as a run's context carries it: its tools by name alone.

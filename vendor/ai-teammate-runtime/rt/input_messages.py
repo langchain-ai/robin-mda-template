@@ -12,7 +12,7 @@ import hashlib
 from collections.abc import Mapping
 from dataclasses import dataclass
 from html import escape
-from typing import Literal, NotRequired, TypedDict, cast
+from typing import Literal, NotRequired, Self, TypedDict, cast
 from xml.etree import ElementTree
 
 from runtime_api.provenance import Provenance
@@ -274,43 +274,67 @@ def dynamic_context_hashes_from_messages(messages: object) -> set[str]:
     return set(latest.values())
 
 
-def _serialize_message(text: str, context: InputMessageContext) -> str:
-    sender_id = _validate_entity_id(context["sender_id"])
-    attributes = [
-        f'sender="{_xml_attr(sender_id)}"',
-        f'surface="{context["surface"]}"',
-        f'kind="{context["kind"]}"',
-    ]
-    channel_id = context.get("channel_id")
-    if channel_id:
-        attributes.insert(1, f'channel="{_xml_attr(_validate_entity_id(channel_id))}"')
-    children: list[str] = []
-    for name, value in context.get("data", {}).items():
-        if isinstance(value, Mapping):
-            children.append(Fields(value).element(name))
-        elif isinstance(value, list):
-            children.extend(Fields(item).element(name) for item in value)
-        else:
-            attributes.append(f'{_validate_name(name)}="{_xml_attr(value)}"')
-    body = "\n".join([_xml_text(text), *children])
-    return f"<input-message {' '.join(attributes)}>\n{body}\n</input-message>"
+@dataclass(frozen=True)
+class _Envelope:
+    """The ``<input-message>`` one message's text is written in.
 
+    Each text block is wrapped in its own, naming the sender, and the data elements
+    follow each block's text, or with ``elements_once`` only the message's last, so a
+    message with many text blocks does not repeat them.
+    """
 
-def _structured_content(content: Content, context: InputMessageContext) -> Content:
-    if isinstance(content, str):
-        return _serialize_message(content, context)
-    blocks: list[dict[str, object]] = []
-    for block in content:
-        text = block.get("text")
-        if block.get("type") == "text" and isinstance(text, str):
-            blocks.append({**block, "text": _serialize_message(text, context)})
-        else:
-            blocks.append(block)
-    # The envelope names the sender and holds data elements, so a message without
-    # text still needs one.
-    if not any(block.get("type") == "text" for block in content):
-        blocks.append({"type": "text", "text": _serialize_message("", context)})
-    return blocks
+    opening: str
+    elements: str
+
+    @classmethod
+    def of(cls, context: InputMessageContext) -> Self:
+        sender_id = _validate_entity_id(context["sender_id"])
+        attributes = [
+            f'sender="{_xml_attr(sender_id)}"',
+            f'surface="{context["surface"]}"',
+            f'kind="{context["kind"]}"',
+        ]
+        channel_id = context.get("channel_id")
+        if channel_id:
+            attributes.insert(1, f'channel="{_xml_attr(_validate_entity_id(channel_id))}"')
+        elements: list[str] = []
+        for name, value in context.get("data", {}).items():
+            if isinstance(value, Mapping):
+                elements.append(Fields(value).element(name))
+            elif isinstance(value, list):
+                elements.extend(Fields(item).element(name) for item in value)
+            else:
+                attributes.append(f'{_validate_name(name)}="{_xml_attr(value)}"')
+        return cls(f"<input-message {' '.join(attributes)}>", "\n".join(elements))
+
+    @classmethod
+    def content(
+        cls, content: Content, context: InputMessageContext, *, elements_once: bool
+    ) -> Content:
+        envelope = cls.of(context)
+        if isinstance(content, str):
+            return envelope.wrap(content)
+        texts = {
+            index: text
+            for index, block in enumerate(content)
+            if block.get("type") == "text" and isinstance(text := block.get("text"), str)
+        }
+        last = max(texts, default=None)
+        blocks = list(content)
+        for index, text in texts.items():
+            elements = index == last or not elements_once
+            blocks[index] = {**content[index], "text": envelope.wrap(text, elements=elements)}
+        # The envelope names the sender and holds the data elements, so a message
+        # without text still needs one.
+        if last is None:
+            blocks.append({"type": "text", "text": envelope.wrap("")})
+        return blocks
+
+    def wrap(self, text: str, *, elements: bool = True) -> str:
+        body = _xml_text(text)
+        if elements and self.elements:
+            body = f"{body}\n{self.elements}"
+        return f"{self.opening}\n{body}\n</input-message>"
 
 
 def _provenance(context: InputMessageContext) -> Provenance:
@@ -324,23 +348,27 @@ def _provenance(context: InputMessageContext) -> Provenance:
     )
 
 
-def human_input(content: Content, context: InputMessageContext) -> RunMessage:
+def human_input(
+    content: Content, context: InputMessageContext, *, elements_once: bool = False
+) -> RunMessage:
     if context["kind"] != "human":
         raise ValueError("human_input requires kind='human'")
     return {
         "role": "user",
-        "content": _structured_content(content, context),
+        "content": _Envelope.content(content, context, elements_once=elements_once),
         "additional_kwargs": _provenance(context).stamp(),
     }
 
 
-def system_input(content: Content, context: InputMessageContext) -> RunMessage:
+def system_input(
+    content: Content, context: InputMessageContext, *, elements_once: bool = False
+) -> RunMessage:
     if context["kind"] != "system":
         raise ValueError("system_input requires kind='system'")
     # LangChain's notification metadata (``add_notification_metadata``), which marks
     # the message as one no person typed; chat models don't send it to the model.
     return {
         "role": "user",
-        "content": _structured_content(content, context),
+        "content": _Envelope.content(content, context, elements_once=elements_once),
         "additional_kwargs": _provenance(context).stamp({"lc_source": context["sender_id"]}),
     }

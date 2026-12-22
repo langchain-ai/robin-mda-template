@@ -82,7 +82,7 @@ from runtime_api.model_errors import (
 from runtime_api.models import MODEL_CALL_BUDGET, GatewayModelRoute
 from runtime_api.provenance import Provenance
 
-from rt.backend import harness_message
+from rt.backend import RunContext, harness_message
 from rt.gateway import RUN_GATEWAY, GatewaySignInRequired
 from rt.input_messages import Fields
 from rt.message_times import MessageTimesMiddleware
@@ -692,6 +692,33 @@ class ReplayableHistoryMiddleware(AgentMiddleware):
         return message.model_copy(update=update) if update else message
 
     @staticmethod
+    def _reads_files_in_sandbox(request: ModelRequest) -> bool:
+        """Whether the call's run reads a person's attached files in its sandbox alone: a run
+        on a thread MDA alone holds (``Catalog.thread_held_by_mda``)."""
+        context = getattr(request.runtime, "context", None)
+        return isinstance(context, RunContext) and context.run().catalog.thread_held_by_mda
+
+    @staticmethod
+    def _without_attached_files(message: AnyMessage) -> AnyMessage:
+        """``message`` without the files a person attached to it, for a run that reads them
+        in its sandbox (:meth:`_reads_files_in_sandbox`).
+
+        The backend writes each into the run's sandbox and names its path in the message's
+        text; the message keeps the file only so the backend can write it there and a
+        client can show it.
+        """
+        if not isinstance(message, HumanMessage) or not isinstance(message.content, list):
+            return message
+        content = [
+            block
+            for block in message.content
+            if not (isinstance(block, dict) and block.get("type") == "file")
+        ]
+        if len(content) == len(message.content):
+            return message
+        return message.model_copy(update={"content": content})
+
+    @staticmethod
     def _context_order(messages: Sequence[AnyMessage]) -> list[AnyMessage]:
         """Keep personal context last within each uninterrupted group of context messages."""
         ordered: list[AnyMessage] = []
@@ -738,6 +765,8 @@ class ReplayableHistoryMiddleware(AgentMiddleware):
         messages = [
             _for_provider(message, model) for message in self._context_order(request.messages)
         ]
+        if self._reads_files_in_sandbox(request):
+            messages = [self._without_attached_files(message) for message in messages]
         if isinstance(model, ChatGoogleGenerativeAI):
             self._order_gemini_results(messages)
         if vertex:

@@ -734,6 +734,7 @@ class BackendRunMiddleware(AgentMiddleware[RunState]):
                         run_id(),
                         state,
                         graph=self._backend.run.graph,
+                        files_in_sandbox=self._backend.run.catalog.thread_held_by_mda,
                         in_sandbox=True,
                         sandbox_id=opened.sandbox_id,
                         sandbox_error=opened.error,
