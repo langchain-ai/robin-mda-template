@@ -392,7 +392,7 @@ _CONNECTIONS: Final = _Connections()
 
 def _call_failure(response: httpx2.Response) -> CallFailure | None:
     """The backend's own exception from an error response, if it reported one."""
-    if response.status_code != 500:
+    if response.status_code not in {500, 503}:
         return None
     try:
         return CallFailure.model_validate_json(response.content)
@@ -836,11 +836,6 @@ class OpenSweBackend:
                 status = (
                     exc.response.status_code if isinstance(exc, httpx2.HTTPStatusError) else None
                 )
-                if isinstance(exc, httpx2.HTTPStatusError) and (
-                    failure := _call_failure(exc.response)
-                ):
-                    # What the backend itself raised, so the run fails with the cause, as in-process.
-                    raise BackendCallError(f"{label} failed: {failure.describe()}") from exc
                 unreached = (
                     isinstance(exc, (httpx2.ConnectError, httpx2.ConnectTimeout))
                     or (status == 503 and delivery != "once")
@@ -865,15 +860,22 @@ class OpenSweBackend:
                     error = BackendUnavailableError
                 elif status == 403:
                     error = BackendRefusedError
-                logger.warning(
-                    "Backend call failed",
-                    extra={
-                        "endpoint": label,
-                        "error_type": type(exc).__name__,
-                        "status_code": status,
-                        "elapsed_seconds": elapsed,
-                    },
+                failure = (
+                    _call_failure(exc.response) if isinstance(exc, httpx2.HTTPStatusError) else None
                 )
+                if failure is None or error is BackendUnavailableError:
+                    logger.warning(
+                        "Backend call failed",
+                        extra={
+                            "endpoint": label,
+                            "error_type": type(exc).__name__,
+                            "status_code": status,
+                            "elapsed_seconds": elapsed,
+                        },
+                    )
+                if failure is not None:
+                    # What the backend itself raised, so the run fails with the cause, as in-process.
+                    raise error(f"{label} failed: {failure.describe()}") from exc
                 raise error(f"{label} failed ({type(exc).__name__})") from exc
         return _json.validate_python(response.json())
 
