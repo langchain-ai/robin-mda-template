@@ -14,7 +14,9 @@ from dataclasses import dataclass, field
 from time import perf_counter
 
 from langchain_core.messages import HumanMessage
+from langsmith import trace
 from pydantic import JsonValue
+from runtime_api.agent_access_tokens import AgentAccessToken
 from runtime_api.classifier import Jev
 from runtime_api.provenance import Provenance
 from runtime_api.route_questions import TaskDecision, TaskRoute
@@ -61,13 +63,19 @@ class Route:
         return metadata
 
 
-# Jev as the run in progress: the person's login when its model calls use it, else this
-# deployment's key, which ``RunGateway.token`` falls back to itself.
-RUN_JEV = Jev(token=RUN_GATEWAY.token)
-
-
 class RouteClassifier:
     """Routes the person's latest request by how open-ended it is."""
+
+    @staticmethod
+    async def credential() -> str | AgentAccessToken:
+        """The run's gateway credential, read under its own span of the turn's trace.
+
+        Jev asks nothing until it has one, so the span is how long the route waited for
+        it, and what follows the span is Jev's own request. Only the wait is recorded,
+        never the credential.
+        """
+        async with trace("route.credential", run_type="chain"):
+            return await RUN_GATEWAY.token()
 
     @staticmethod
     def latest_task(messages: Sequence[object]) -> str:
@@ -115,3 +123,8 @@ class RouteClassifier:
             decision=decision,
             latency_ms=latency_ms,
         )
+
+
+# Jev as the run in progress: the person's login when its model calls use it, else this
+# deployment's key, which ``RunGateway.token`` falls back to itself.
+RUN_JEV = Jev(token=RouteClassifier.credential)
