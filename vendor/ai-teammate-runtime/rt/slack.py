@@ -562,14 +562,16 @@ async def _start_turn(
                 context + context, {}, bot_user_id, bot_username
             ),
         ]
-        names = await slack_prompt.user_names(
-            [
-                *context_user_ids,
-                *(m for text in texts for m in slack_prompt.mentioned_user_ids(text)),
-            ]
-        )
-        channel_names = await slack_prompt.public_channel_names(
-            [m for text in texts for m in slack_prompt.mentioned_channel_ids(text)]
+        names, channel_names = await asyncio.gather(
+            slack_prompt.user_names(
+                [
+                    *context_user_ids,
+                    *(m for text in texts for m in slack_prompt.mentioned_user_ids(text)),
+                ]
+            ),
+            slack_prompt.public_channel_names(
+                [m for text in texts for m in slack_prompt.mentioned_channel_ids(text)]
+            ),
         )
         links_section, link_images = await slack_prompt.resolved_links(
             context, names, channel_id=message.channel_id

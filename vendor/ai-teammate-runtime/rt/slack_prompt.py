@@ -16,6 +16,7 @@ import logging
 import mimetypes
 import re
 from collections.abc import Collection, Iterable, Mapping, Sequence
+from itertools import batched
 from typing import Any, Final, cast
 from urllib.parse import urljoin, urlparse
 
@@ -65,6 +66,7 @@ _FORWARDED_ATTACHMENT_MAX_NODES: Final = 50
 _FORWARDED_ATTACHMENT_TEXT_MAX_CHARS: Final = 8000
 # Slack adds a pasted message link's preview a moment after the message is posted.
 _UNFURL_WAITS: Final = (1.0, 2.0)
+_LINK_FETCH_BATCH_SIZE: Final = 4
 _MESSAGE_TS_RE: Final = re.compile(r"^[0-9]{1,20}(?:\.[0-9]{1,12})?$")
 _USER_MENTION_RE: Final = re.compile(r"<@([UW][A-Z0-9]+)>")
 _CHANNEL_MENTION_RE: Final = re.compile(r"<#([CG][A-Z0-9]+)\|?>")
@@ -1158,16 +1160,25 @@ async def resolved_links(
     """The Slack messages ``messages`` (in ``channel_id``) link to, as a prompt section,
     and their images. Only links into ``channel_id`` or a public channel are followed."""
     all_text = " ".join(message.get("text", "") for message in messages)
-    links = [match.group(0) for match in _MESSAGE_URL_RE.finditer(all_text)]
+    links = tuple(dict.fromkeys(match.group(0) for match in _MESSAGE_URL_RE.finditer(all_text)))
     if not links:
         return "", []
+
+    resolved_messages: list[SlackMessage | BaseException | None] = []
+    for batch in batched(links, _LINK_FETCH_BATCH_SIZE, strict=False):
+        resolved_messages.extend(
+            await asyncio.gather(
+                *(_linked_message(link, channel_id) for link in batch), return_exceptions=True
+            )
+        )
 
     shown = _forwarded_sources(messages)
     parts: list[str] = []
     linked_images: list[str] = []
-    for link in dict.fromkeys(links):
+    for link, resolved in zip(links, resolved_messages, strict=True):
         try:
-            resolved = await _linked_message(link, channel_id)
+            if isinstance(resolved, BaseException):
+                raise resolved
             if resolved and _message_url(link) in shown:
                 # Its preview already quotes it; only its images are missing.
                 linked_images.extend(slack_image_file_urls(resolved))
