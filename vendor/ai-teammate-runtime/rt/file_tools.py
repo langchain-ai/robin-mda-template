@@ -53,6 +53,7 @@ from rt.middleware import reported
 from rt.prompts import prompt
 from rt.sandbox_setup import sandbox_setup
 from rt.skills import SKILL_ROUTES
+from rt.slow_waits import traced_if_slow
 from rt.subdir_agents import SubdirAgentsReadMiddleware
 from rt.tool_errors import ToolErrorMiddleware
 from rt.tools import run_id
@@ -571,14 +572,16 @@ class FileToolsMiddleware(AgentMiddleware):
     async def _observed(self, request: ToolCallRequest, handler: Handler) -> ToolMessage | Command:
         """``handler`` once the sandbox has booted, and has brought its checkouts up to date if
         it does; when the call may change a checkout, once the sandbox is ready and the turn's
-        starting fingerprint taken."""
+        starting fingerprint taken. A wait that holds the call up has its own span."""
         setup = sandbox_setup(self._backend.run)
         if request.tool_call["name"] not in OBSERVED_TOOLS:
-            await (setup.done() if setup.refreshes else setup.booted())
+            await traced_if_slow(
+                "sandbox.setup_wait", setup.done() if setup.refreshes else setup.booted()
+            )
             return await handler(request)
-        await setup.done()
+        await traced_if_slow("sandbox.setup_wait", setup.done())
         git = turn_git(self._backend.run)
-        await git.changing()
+        await traced_if_slow("git.baseline_wait", git.changing())
         started = time.time_ns()
         try:
             return await handler(request)

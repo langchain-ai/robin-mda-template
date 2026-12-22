@@ -70,6 +70,7 @@ from rt.backend import BackendCallError, Run, RunContext, current_run
 from rt.sandbox_binding import SandboxBinding
 from rt.sandbox_setup import SandboxUnavailableError
 from rt.sandbox_use import SandboxUse
+from rt.slow_waits import traced_if_slow
 from rt.tool_errors import SandboxUnreachableError, sandbox_unreachable
 from rt.tools import run_id
 
@@ -415,13 +416,16 @@ class ManagedSandboxMiddleware(AgentMiddleware):
     @classmethod
     async def _ready(cls, run: Run, request: ToolCallRequest) -> None:
         """Wait for ``run``'s thread to be bound to its sandbox and for the sandbox to boot;
-        one that cannot boot ends the run."""
-        await cls._bound(run)
+        one that cannot boot ends the run. A wait that holds the call up has its own span."""
+        await traced_if_slow("sandbox.bind_wait", cls._bound(run))
         backend = getattr(request.runtime, "backend", None)
         try:
-            await OpenedSandbox.retried(
-                lambda: OpenedSandbox.open(backend),
-                failing="Booting the thread's sandbox failed transiently; retrying",
+            await traced_if_slow(
+                "sandbox.boot_wait",
+                OpenedSandbox.retried(
+                    lambda: OpenedSandbox.open(backend),
+                    failing="Booting the thread's sandbox failed transiently; retrying",
+                ),
             )
         except GraphBubbleUp, RunEndingError:
             raise
