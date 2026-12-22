@@ -11,6 +11,17 @@ The standard setup uses your own model provider key.
 You can [use LangSmith-hosted Kimi instead](#use-a-langsmith-hosted-model).
 
 1. From this directory, run `uv sync`, then run the command under [Test](#test).
+1. Choose the name people will see in Slack, such as **Juniper**.
+   After trimming surrounding whitespace, use 1–35 characters: ASCII letters (`A–Z`, `a–z`), digits, spaces, underscores, dashes, or periods.
+   Don't start or end with a dash.
+   To check your name before deploying, replace `Juniper` with your choice below.
+   This runs the same SDK validation as the Slack channel without deploying anything.
+
+   ```bash
+   uv run python -c 'import sys; from managed_deepagents import channels; channels.slack(transport="channel_service", app={"name": sys.argv[1].strip()})' 'Juniper'
+   ```
+
+   If the command succeeds, set `AGENT_NAME` in `.env` and pass the same trimmed value in the [deploy command's environment](#inputs) so it also names the Slack app.
 1. Set `MODEL_ID` in `.env` to a supported `provider:model`, such as `anthropic:claude-opus-5-5`, `openai:gpt-6.2-sol`, `fireworks:accounts/fireworks/models/kimi-k3p1-pro`, or `xai:grok-4.7`.
    [Add the matching provider key to your LangSmith workspace's secrets](https://docs.langchain.com/langsmith/llm-gateway-provider-authentication#add-a-provider-key), not to `.env`.
 1. Run `uv run mda deploy`.
@@ -21,7 +32,7 @@ You can [use LangSmith-hosted Kimi instead](#use-a-langsmith-hosted-model).
    Open the link and approve the app in Slack.
    Keep the deploy session open: setup continues when Slack reports the approval.
    Redeploys to an existing deployment with Slack already connected skip this prompt and keep the existing Slack app.
-1. Once `mda deploy` completes, DM AI Teammate in Slack or use the Studio link if shown.
+1. Once `mda deploy` completes, find your agent in Slack by the name you chose and send it a DM, or use the Studio link if shown.
    If you configured a tool kit, ask the agent to use one of its apps and follow any connection link it gives you.
 
 ### Deploy to another Cloud installation
@@ -48,13 +59,13 @@ You can also set `MODEL_ID` to `langsmith:moonshotai/Kimi-K3.1-Pro` (**Kimi K3.1
 
 LangSmith's agent setup can set these variables at deploy time.
 For CLI deploys, use [`.env.example`](.env.example) to see which defaults you can override.
-When customizing `AGENT_NAME` or `AGENT_ICON` in a CLI deploy, pass them in the deploy command's environment (for example, `AGENT_NAME="Maple" AGENT_ICON="jay-dark" uv run mda deploy`) in addition to `.env` so the Slack app build uses your selection.
+When customizing `AGENT_NAME` or `AGENT_ICON` in a CLI deploy, pass them in the deploy command's environment (for example, `AGENT_NAME="Juniper" AGENT_ICON="jay-dark" uv run mda deploy`) in addition to `.env` so the Slack app build uses your selection.
 The Slack app's display name and icon are applied when the app is first created; redeploying an existing deployment updates runtime settings (`AGENT_NAME`, `MODEL_ID`) without recreating the Slack app—update an existing app's name or icon in Slack, or deploy a separate Agent Server with `--name`.
 Set `TOOL_KIT_ID` only if you want the agent to use a LangSmith tool kit, such as one with Linear and Notion.
 
 | Variable | What it sets | Without it |
 | --- | --- | --- |
-| `AGENT_NAME` | The name the agent calls itself, and the Slack app's name, cut to Slack's 35 characters. | `AI Teammate` |
+| `AGENT_NAME` | The name the agent calls itself, and the Slack app's name, cut to Slack's 35 characters. | `AI Teammate` (compatibility fallback) |
 | `TOOL_KIT_ID` | The tool kit the agent uses. | No tools from LangSmith |
 | `LANGSMITH_GATEWAY_BASE_URL` | The model gateway. For CLI deploys, set it only when targeting another installation. | The GCP US gateway |
 | `MODEL_ID` | The model every run calls through the gateway, as `provider:model`. Use `langsmith` for LangSmith-hosted models, or `anthropic`, `openai`, `fireworks`, or `xai` with the provider's key in your workspace's secrets. | `langsmith:moonshotai/kimi-k3` |
@@ -86,6 +97,9 @@ Set `TOOL_KIT_ID` only if you want the agent to use a LangSmith tool kit, such a
 After `mda deploy` succeeds, push your changes to `main` in your GitHub repository to update your agent.
 If your deployment is connected to that repository and set to build on pushes to `main`, LangSmith Agent Server automatically redeploys your agent.
 You don't need to run `mda deploy` again for those updates.
+
+If you redeploy manually from a new checkout, use the same workspace and deployment, and set `AGENT_NAME` in `.env` (or your `--env-file`) to the current Slack app name.
+Redeploying does not rename the installed Slack app.
 
 ## Tools
 
