@@ -1,16 +1,17 @@
 # AGENTS.md
 
 Use these instructions to set up AI Teammate in Slack as a Managed Agent.
-Install and test the template first, then offer a one-step default deploy or quick customization before deploying on the default US Cloud path.
+Install and test the template first, then offer the standard bring-your-own-key setup or a LangSmith-hosted model before deploying on the default US Cloud path.
 
 ## How to set up
 
 1. Clone the repo and run `uv sync` from the template directory.
 2. Run the command under "Test" in `README.md` and confirm it passes.
-3. Before deploying, ask one short question offering two choices:
-   - **Deploy with defaults:** `AI Teammate`, `Jay` light icon, and LangSmith-hosted `Kimi K3` (no API key needed with gateway credits).
-     If the user chooses defaults, skip straight to deploy with no `.env` file and no further setup questions.
-   - **Customize first:** Let the user say what they want to change in one reply (for example, name, icon and light/dark style, or model), or ask only about the items they want to customize.
+3. Default to **Bring your own key**, even if the workspace has LLM Gateway credits.
+   If the user hasn't already chosen a model, ask which supported provider and model they want and wait for their reply before setting `MODEL_ID` or deploying.
+   The values in `.env.example` are examples, not selections.
+   Mention LangSmith-hosted Kimi as an option when the workspace has LLM Gateway credits, but use it only if the user explicitly chooses it.
+   Keep the default name and icon unless the user asks to customize them.
 4. Keep user-facing questions in plain language.
    Don't mention `AGENTS.md`, environment variable names (`AGENT_NAME`, `AGENT_ICON`, `MODEL_ID`), or raw model slugs in questions or option labels—translate the user's plain choices into configuration behind the scenes.
    Don't force all eight icons or every model into a narrow multiple-choice widget, and don't tell the user to type a raw `provider:model` string.
@@ -20,11 +21,11 @@ Install and test the template first, then offer a one-step default deploy or qui
      Ask for a custom name in free text (leaving it blank keeps `AI Teammate`); if your prompt widget requires suggestions, use names from the UI's suggestions such as `Maple`, `Ripley`, `Dash`, `Juniper`, `Pepper`, or `Scout`.
    - **Icon and style** → `AGENT_ICON=<bird>-<style>` (default `jay-light`; birds: `jay`, `puffin`, `kiwi`, `tawny`, `swift`, `heron`, `gentoo`, `emperor`; styles: `light` default, `dark`).
    - **Model** → `MODEL_ID`:
-     - **LangSmith hosted** (no API key needed with gateway credits): `Kimi K3` (default; leave `MODEL_ID` unset or `langsmith:moonshotai/kimi-k3`), `Kimi K3.1 Pro` (`langsmith:moonshotai/Kimi-K3.1-Pro`), or `GLM 5.3` (`langsmith:zai-org/GLM-5.3`).
-     - **Bring your own key** (follow up with a clean provider and model choice, then have the user add that provider's key to their LangSmith workspace's secrets themselves): Anthropic (`anthropic:claude-opus-5-5`, `anthropic:claude-sonnet-5-5`, `anthropic:claude-haiku-5-5`), OpenAI (`openai:gpt-6.2-sol`, `openai:gpt-6-luna`), Fireworks (`fireworks:accounts/fireworks/models/kimi-k3p1-pro`), or xAI (`xai:grok-4.7`).
-6. Apply only non-default choices before deploying.
-   If the user accepts defaults on the default GCP US Cloud installation, don't create a `.env` file.
-   If they customize `AGENT_NAME`, `AGENT_ICON`, or `MODEL_ID`, write the chosen values to `.env`.
+     - **Bring your own key:** Anthropic (`anthropic:claude-opus-5-5`, `anthropic:claude-sonnet-5-5`, `anthropic:claude-haiku-5-5`), OpenAI (`openai:gpt-6.2-sol`, `openai:gpt-6-luna`), Fireworks (`fireworks:accounts/fireworks/models/kimi-k3p1-pro`), or xAI (`xai:grok-4.7`).
+     - **LangSmith hosted** (no provider key needed with LLM Gateway credits): `Kimi K3` (`langsmith:moonshotai/kimi-k3`), `Kimi K3.1 Pro` (`langsmith:moonshotai/Kimi-K3.1-Pro`), or `GLM 5.3` (`langsmith:zai-org/GLM-5.3`).
+6. Set the chosen `MODEL_ID` in `.env` before deploying.
+   If the user opts into hosted `Kimi K3`, you can leave `MODEL_ID` unset because it is the runtime fallback.
+   Write customized `AGENT_NAME` or `AGENT_ICON` values to `.env` too.
    When `AGENT_NAME` or `AGENT_ICON` is customized, also pass them in the deploy command's environment (for example, `AGENT_NAME="Maple" AGENT_ICON="jay-dark" uv run mda deploy`), because `mda deploy` reads the Slack app name and icon from the build process environment rather than `.env`.
 7. Start the deploy command from "Set it up" in `README.md` in a user-visible interactive terminal or through your command approval tool.
    Keep the same deploy session open for the prompts below, and share any sign-in, Slack authorization, or Studio links the CLI prints so the user can open them directly.
@@ -32,9 +33,9 @@ Install and test the template first, then offer a one-step default deploy or qui
 
 ## Defaults
 
-- Default choices are `AI Teammate`, `jay-light`, and LangSmith hosted `Kimi K3` (leaving `AGENT_NAME`, `AGENT_ICON`, and `MODEL_ID` unset).
+- Leave `AGENT_NAME` and `AGENT_ICON` unset for `AI Teammate` and `jay-light`.
 - On the default GCP US LangSmith Cloud installation, don't set `LANGSMITH_ENDPOINT`, `LANGSMITH_WORKSPACE_ID`, `LANGSMITH_GATEWAY_BASE_URL`, or a LangSmith API key.
-  No `.env` is needed unless the user picks a non-default option above.
+  If the user opts into hosted `Kimi K3` and keeps the name and icon defaults, no `.env` file is needed.
 - If the user is targeting another Cloud installation, follow the regional instructions in `README.md`.
   Don't guess their installation or send a regional deploy to the US gateway.
 - Leave `TOOL_KIT_ID` unset unless the user asks to override it.
@@ -49,7 +50,7 @@ Install and test the template first, then offer a one-step default deploy or qui
   Redeploys to an existing deployment with Slack already connected skip this prompt and keep the existing Slack app's name and icon; if the user wants a separate Slack app with a new name or icon, pass `--name <deployment-name>` on deploy, or have them update the existing app in Slack.
 - If the selected LangSmith-hosted model can't run because the workspace lacks Gateway Credits and has no trial allowance, ask whether the user wants to add credits or switch to **Bring your own key**.
   If they switch, choose a supported provider model with them, set `MODEL_ID` in `.env`, have them add the matching provider key to their LangSmith workspace's secrets themselves, and deploy or redeploy.
-- If the user picks **Bring your own key**, have them add the matching provider key to their LangSmith workspace's secrets themselves.
+- Before deploying with **Bring your own key**, have the user add the matching provider key to their LangSmith workspace's secrets themselves.
 
 ## Rules
 

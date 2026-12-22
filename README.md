@@ -7,9 +7,12 @@ Mention it in Slack, it works in a sandbox, and it answers in the thread.
 
 The default path targets the [GCP US LangSmith Cloud installation](https://docs.langchain.com/langsmith/cloud-regions).
 Your LangSmith organization needs a Plus or Enterprise plan with Managed Agents enabled.
-With LLM Gateway credits, you don't need a provider API key or a `.env` file.
+The standard setup uses your own model provider key.
+You can [use LangSmith-hosted Kimi instead](#use-a-langsmith-hosted-model).
 
 1. From this directory, run `uv sync`, then run the command under [Test](#test).
+1. Set `MODEL_ID` in `.env` to a supported `provider:model`, such as `anthropic:claude-opus-5-5`, `openai:gpt-6.2-sol`, `fireworks:accounts/fireworks/models/kimi-k3p1-pro`, or `xai:grok-4.7`.
+   [Add the matching provider key to your LangSmith workspace's secrets](https://docs.langchain.com/langsmith/llm-gateway-provider-authentication#add-a-provider-key), not to `.env`.
 1. Run `uv run mda deploy`.
 1. If you aren't signed in to LangSmith, press **Enter** when prompted and approve the sign-in in your browser.
    You don't need a LangSmith API key.
@@ -35,12 +38,11 @@ The CLI uses the endpoint to decide where to sign in.
 The agent doesn't get the gateway URL from sign-in; without the override it calls the default US gateway.
 Set `LANGSMITH_WORKSPACE_ID` only if you need to target a specific workspace instead of using the CLI's workspace selection.
 
-### Model options
+### Use a LangSmith-hosted model
 
-- **LangSmith hosted (default):** No API key needed with LLM Gateway credits.
-  Leave `MODEL_ID` unset for **Kimi K3** (`langsmith:moonshotai/kimi-k3`), or set `MODEL_ID` in `.env` to `langsmith:moonshotai/Kimi-K3.1-Pro` (**Kimi K3.1 Pro**) or `langsmith:zai-org/GLM-5.3` (**GLM 5.3**).
-- **Bring your own key:** Set `MODEL_ID` in `.env` to a supported `provider:model`—for example `anthropic:claude-opus-5-5`, `openai:gpt-6.2-sol`, `fireworks:accounts/fireworks/models/kimi-k3p1-pro`, or `xai:grok-4.7`—and [add the provider key to your workspace's secrets in LangSmith](https://docs.langchain.com/langsmith/llm-gateway-provider-authentication#add-a-provider-key).
-  Don't put the key in `.env`.
+If your workspace has LLM Gateway credits, skip the provider key setup above.
+For **Kimi K3**, set `MODEL_ID=langsmith:moonshotai/kimi-k3` in `.env` or leave `MODEL_ID` unset to use the template's fallback.
+You can also set `MODEL_ID` to `langsmith:moonshotai/Kimi-K3.1-Pro` (**Kimi K3.1 Pro**) or `langsmith:zai-org/GLM-5.3` (**GLM 5.3**).
 
 ## Inputs
 
