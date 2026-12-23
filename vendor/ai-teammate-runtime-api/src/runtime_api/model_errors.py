@@ -71,6 +71,19 @@ def model_failure_kind(message: object) -> str | None:
     return kind if isinstance(kind, str) and kind else None
 
 
+# What a run that ended on the runtime's own answer is recorded as, by the answer's kind.
+_MODEL_FAILURE_CODES: Final = {
+    "model_access": "model_access",
+    "outage": "model_outage",
+    "refusal": "model_refusal",
+}
+
+
+def model_failure_code(kind: str) -> str:
+    """The code a run that ended on the runtime's ``kind`` of answer is recorded with."""
+    return _MODEL_FAILURE_CODES.get(kind, kind)
+
+
 def code_for_error_type(error_type: str | None) -> str | None:
     """Failure code for an exception known only by its class name."""
     if not error_type:

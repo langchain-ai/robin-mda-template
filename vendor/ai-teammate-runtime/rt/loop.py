@@ -55,7 +55,11 @@ from runtime_api.loop import (
     RunEnded,
     ScoutPlanEnd,
 )
-from runtime_api.model_errors import is_model_failure_reply, model_failure_kind
+from runtime_api.model_errors import (
+    is_model_failure_reply,
+    model_failure_code,
+    model_failure_kind,
+)
 from runtime_api.models import model_for
 from runtime_api.operations import RunRequest
 from runtime_api.provenance import Provenance
@@ -92,12 +96,6 @@ _RUN_CONTEXT: Final = "run-context:"
 # The trace key for why Robin ended a run. Not ``end_reason``: the SDK's turn tracer
 # writes that one as the root run ends, over anything set before.
 _END_REASON: Final = "robin_end_reason"
-# How a run that ended on the runtime's own answer ended, by that answer's kind.
-_END_REASONS: Final = {
-    "model_access": "model_access",
-    "outage": "model_outage",
-    "refusal": "model_refusal",
-}
 # The runtime's answers a later run may get past, once the gateway or provider lets it.
 _RETRIED_FAILURES: Final = frozenset({"model_access", "outage"})
 
@@ -848,7 +846,7 @@ class RunLoop:
         ]
         if failure is not None:
             self._backend.run.trace.update(
-                {_END_REASON: _END_REASONS.get(failure, failure), "model_failure": failure}
+                {_END_REASON: model_failure_code(failure), "model_failure": failure}
             )
         ended = RunEnded(
             run_id=current,
