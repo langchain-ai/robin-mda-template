@@ -1105,6 +1105,32 @@ class OutputLimitMiddleware(AgentMiddleware):
         return None
 
 
+class ReplyLimitMiddleware(AgentMiddleware):
+    """Name a call's reply limit as the model it goes to names it.
+
+    deepagents' summarization lowers the reply limit of the summary it asks the agent's
+    own prompt for, under the name the graph's model reads. The call goes to the run's
+    model, and Gemini refuses ``max_tokens``: every such summary failed and was written
+    again, uncached, by the graph's model.
+    """
+
+    _NAMES: Final = ("max_tokens", "max_completion_tokens", "max_output_tokens")
+
+    async def awrap_model_call(
+        self,
+        request: ModelRequest,
+        handler: Callable[[ModelRequest], Awaitable[ModelResponse]],
+    ) -> ModelResponse:
+        settings = request.model_settings
+        gemini = isinstance(_chat_model(request.model), ChatGoogleGenerativeAI)
+        own = "max_output_tokens" if gemini else "max_tokens"
+        limits = [settings[name] for name in self._NAMES if name in settings]
+        if limits and limits != [settings.get(own)]:
+            kept = {name: value for name, value in settings.items() if name not in self._NAMES}
+            request = request.override(model_settings={**kept, own: min(limits)})
+        return await handler(request)
+
+
 class MalformedToolCallError(ModelError):
     """The provider ended a reply mid tool call without one to run; another attempt can."""
 
@@ -1595,6 +1621,7 @@ def model_call_guards(
     """
     return [
         OutputLimitMiddleware(subagent=subagent),
+        ReplyLimitMiddleware(),
         ReplayableHistoryMiddleware(),
         # Only the agent itself has code mode: a subagent is never offered ``eval``.
         *([] if subagent else [FreeformEvalMiddleware()]),
