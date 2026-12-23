@@ -2,6 +2,9 @@
 
 Kept free of third-party imports so CI workflows and lightweight scripts can
 read the catalog and defaults directly without installing runtime dependencies.
+
+A model added here, or one whose entry changes, must pass the live pre-flight
+first (``python -m evals.preflight``, open-swe/evals/preflight/README.md).
 """
 
 from collections.abc import Mapping
