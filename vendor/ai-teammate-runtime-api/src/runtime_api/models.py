@@ -45,13 +45,13 @@ from runtime_api.model_catalog import (
 from runtime_api.model_catalog import (
     DEFAULT_THREAD_TITLE_MODEL as DEFAULT_THREAD_TITLE_MODEL,
 )
-from runtime_api.model_catalog import DISABLED_MODEL_PREFIXES, model_is_disabled
 from runtime_api.model_catalog import (
     FABLE_MODEL_IDS as FABLE_MODEL_IDS,
 )
 from runtime_api.model_catalog import (
     MODEL_PROVIDERS as MODEL_PROVIDERS,
 )
+from runtime_api.model_catalog import NEON_MODEL_ID, model_is_disabled
 from runtime_api.model_catalog import (
     PROVIDER_FALLBACK_MODELS as PROVIDER_FALLBACK_MODELS,
 )
@@ -607,9 +607,7 @@ class FallbackModels:
         """Why an admin may not make ``model_id`` (None: no fallback) the fallback of
         ``provider``'s models.
 
-        Only another provider's model the catalog offers as a default, and one the gateway
-        routes: a fallback never takes a call off the gateway to a provider it doesn't
-        govern, such as a local or self-hosted one.
+        Only an eligible model from another provider that the gateway routes.
         """
         if provider not in MODEL_PROVIDERS:
             return f"{provider!r} isn't a model provider; use one of {', '.join(MODEL_PROVIDERS)}"
@@ -618,7 +616,7 @@ class FallbackModels:
         option = _option(model_id)
         if option is None or option.get("hidden", False):
             return f"{model_id!r} isn't a supported model"
-        if not option.get("can_be_default", True):
+        if not option.get("can_be_backup", option.get("can_be_default", True)):
             return f"{model_id!r} cannot be a backup model"
         target = model_id.partition(":")[0]
         if target == provider:
@@ -651,7 +649,8 @@ class FallbackModels:
         if (
             not model_id
             or model_id == primary_model_id
-            or model_id.startswith(DISABLED_MODEL_PREFIXES)
+            or model_is_disabled(model_id)
+            or (model_id == NEON_MODEL_ID and self.source(provider) != "setting")
         ):
             return None
         effort = self.reasoning_efforts.get(provider)
