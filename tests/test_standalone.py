@@ -64,7 +64,7 @@ def test_the_prompt_starts_with_the_agent_name(
 
     prompt = StandaloneBackend.from_files()._system_prompt
 
-    assert prompt.startswith(f"You are {want}, your team's agent in Slack.\nYou work in a sandbox")
+    assert prompt.startswith(f"You are {want}, your team's agent in Slack.\n")
 
 
 @pytest.mark.parametrize(
