@@ -38,7 +38,13 @@ Install and test the template first, then offer the standard bring-your-own-key 
      - **LangSmith hosted** (no provider key needed with LLM Gateway credits): `Kimi K3` (`langsmith:moonshotai/kimi-k3`), `Kimi K3.1 Pro` (`langsmith:moonshotai/Kimi-K3.1-Pro`), or `GLM 5.3` (`langsmith:zai-org/GLM-5.3`).
 7. Set `AGENT_NAME`, the chosen `MODEL_ID`, and any custom `AGENT_ICON` in `.env` before deploying.
    If the user opts into hosted `Kimi K3`, you can leave `MODEL_ID` unset because it is the runtime fallback.
-8. Start the deploy command from "Set it up" in `README.md` in a user-visible interactive terminal or through your command approval tool.
+8. Before deploy, try the README's starter tool kit setup.
+   Use the same Cloud installation, confirmed workspace, and env file for setup and deploy.
+   Never infer the workspace from an auth profile.
+   Reuse any existing `TOOL_KIT_ID` and never replace it.
+   If the workspace is not known, the user skips sign-in, or the script fails, continue with the normal deploy without creating a new kit.
+   If the script reports a created ID it couldn't save, don't rerun creation; use the reported ID to recover.
+9. Start the deploy command from "Set it up" in `README.md` in a user-visible interactive terminal or through your command approval tool.
    Pass the same `AGENT_NAME` and any custom `AGENT_ICON` in the deploy command's environment (for example, `AGENT_NAME="Juniper" AGENT_ICON="jay-dark" uv run mda deploy`).
    This lets the local build use them when it prepares the new Slack app; saving them in `.env` configures the deployed agent but isn't enough to name the Slack app.
    Keep the same deploy session open for the prompts below, and share any sign-in, Slack authorization, or Studio links the CLI prints so the user can open them directly.
@@ -52,7 +58,7 @@ Install and test the template first, then offer the standard bring-your-own-key 
 - On the default GCP US LangSmith Cloud installation, don't set `LANGSMITH_ENDPOINT`, `LANGSMITH_WORKSPACE_ID`, `LANGSMITH_GATEWAY_BASE_URL`, or a LangSmith API key.
 - If the user is targeting another Cloud installation, follow the regional instructions in `README.md`.
   Don't guess their installation or send a regional deploy to the US gateway.
-- Leave `TOOL_KIT_ID` unset unless the user asks to override it.
+- Let `starter_kit.py` set `TOOL_KIT_ID` when setup succeeds; otherwise leave it alone.
   Without a tool kit, the agent has no LangSmith tools.
 
 ## When the user needs to act
@@ -74,5 +80,6 @@ Install and test the template first, then offer the standard bring-your-own-key 
   Don't silently work around it.
 - Wait until Slack setup finishes and `mda deploy` completes before telling the user to DM the agent in Slack (the initial Agent Server deploy status prints before the Slack prompt).
   If they configured a tool kit, tell them they can connect its apps from that DM.
+  If starter setup failed and deploy succeeded without a kit, say that starter apps are unavailable, explain why setup failed, and tell them they can retry setup and redeploy later.
   Mention the Studio link if the CLI prints one.
 - When you finish, tell the user what was deployed, what they still need to do, and any problems you found.

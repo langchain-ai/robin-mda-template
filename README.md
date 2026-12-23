@@ -24,6 +24,7 @@ You can [use LangSmith-hosted Kimi instead](#use-a-langsmith-hosted-model).
    If the command succeeds, set `AGENT_NAME` in `.env` and pass the same trimmed value in the [deploy command's environment](#inputs) so it also names the Slack app.
 1. Set `MODEL_ID` in `.env` to a supported `provider:model`, such as `anthropic:claude-opus-5-5`, `openai:gpt-6.2-sol`, `fireworks:accounts/fireworks/models/kimi-k3p1-pro`, or `xai:grok-4.7`.
    [Add the matching provider key to your LangSmith workspace's secrets](https://docs.langchain.com/langsmith/llm-gateway-provider-authentication#add-a-provider-key), not to `.env`.
+1. Before deploying, try [setting up the starter tool kit](#set-up-starter-tools).
 1. Run `uv run mda deploy`.
 1. If you aren't signed in to LangSmith, press **Enter** when prompted and approve the sign-in in your browser.
    You don't need a LangSmith API key.
@@ -34,6 +35,30 @@ You can [use LangSmith-hosted Kimi instead](#use-a-langsmith-hosted-model).
    Redeploys to an existing deployment with Slack already connected skip this prompt and keep the existing Slack app.
 1. Once `mda deploy` completes, find your agent in Slack by the name you chose and send it a DM, or use the Studio link if shown.
    If you configured a tool kit, ask the agent to use one of its apps and follow any connection link it gives you.
+
+### Set up starter tools
+
+From the template directory, run `uv run starter_kit.py` before deploying.
+If your deploy env file already has a `TOOL_KIT_ID`, the script reuses it without signing in or making any API calls.
+
+To create a kit, confirm the deploy workspace.
+Set `LANGSMITH_WORKSPACE_ID` or pass the same `--workspace-id` to both commands.
+If you use `--env-file` or `--host-url` for deploy, pass the same flags to the script.
+Reuse the same shell environment for both commands.
+A custom `--env-file` replaces `.env`; the script saves the kit ID to the file deploy will read.
+Keep the env file private and use simple, single-line dotenv assignments.
+
+You need the [LangSmith CLI](https://github.com/langchain-ai/langsmith-cli/releases) (0.9.0 or later) and a LangSmith OAuth session for the same Cloud installation.
+If needed, run `langsmith auth login` for US Cloud, or `langsmith auth login --api-url <LangSmith API URL>` for another installation.
+Starter apps can still ask you to connect your accounts when you first use them.
+
+If setup fails or you skip it, continue with the normal deploy without creating a new kit.
+An existing kit is not changed.
+Without a kit, starter apps aren't available; you can retry setup later and redeploy.
+If the script gives you a kit ID it couldn't save, recover that ID in the deploy env file instead of creating another kit.
+
+To detach a kit, remove `TOOL_KIT_ID` from your deploy env file and redeploy without rerunning starter setup.
+Redeploy replaces the deployment's secrets; it doesn't delete the kit itself.
 
 ### Deploy to another Cloud installation
 

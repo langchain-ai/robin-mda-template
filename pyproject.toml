@@ -18,7 +18,7 @@ test = [
 ai-teammate-runtime = { path = "vendor/ai-teammate-runtime", editable = true }
 
 [tool.ty.src]
-include = ["agent.py", "identity.py", "memory.py", "channels", "standalone", "tools", "tests"]
+include = ["agent.py", "identity.py", "memory.py", "starter_kit.py", "channels", "standalone", "tools", "tests"]
 
 # The runtime installs as an editable package ty cannot follow; check against its source.
 [tool.ty.environment]
