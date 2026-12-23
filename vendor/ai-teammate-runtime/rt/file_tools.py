@@ -45,7 +45,7 @@ from runtime_api.endpoint import call
 from runtime_api.operations import CHECK_SHELL, ShellCheck
 
 from rt.auto_review import PATH_ARGUMENTS
-from rt.backend import OpenSweBackend, harness_message, namespace
+from rt.backend import OpenSweBackend, RunLocal, harness_message, namespace
 from rt.git_evidence import OBSERVED_TOOLS, turn_git
 from rt.input_messages import Fields
 from rt.memory_policy import MemoryPolicy
@@ -128,7 +128,7 @@ class FileToolsMiddleware(AgentMiddleware):
     ) -> None:
         self._backend = backend
         # The sandbox's own tools, as the model is offered them; code mode runs them from here.
-        self._sandbox_tools: dict[str, BaseTool] = {}
+        self._sandbox_tools: RunLocal[dict[str, BaseTool]] = RunLocal(dict)
         self._execute_timeout = execute_timeout
         self._tool_errors = ToolErrorMiddleware(backend)
         self._image_reads = ValidateImageReadsMiddleware()
@@ -246,7 +246,7 @@ class FileToolsMiddleware(AgentMiddleware):
             self._described_tool(tool) if isinstance(tool, BaseTool) else tool
             for tool in request.tools
         ]
-        self._sandbox_tools.update(
+        self._sandbox_tools.get(self._backend.run).update(
             (tool.name, tool)
             for tool in tools
             if isinstance(tool, BaseTool) and tool.name in FILE_TOOLS
@@ -669,7 +669,16 @@ class FileToolsMiddleware(AgentMiddleware):
 
         Code mode's call is the call's run in the trace, so it names the skill a read loads.
         """
-        result = await _invoked(self._sandbox_tools[request.tool_call["name"]], request)
+        name = request.tool_call["name"]
+        tool = self._sandbox_tools.get(self._backend.run).get(name)
+        if tool is None:
+            return ToolMessage(
+                content=f"{name} is not available in this run.",
+                tool_call_id=request.tool_call.get("id") or "",
+                name=name,
+                status="error",
+            )
+        result = await _invoked(tool, request)
         if (skill := self._skill_read(request)) is not None:
             self._name_skill(skill, result)
         return result
