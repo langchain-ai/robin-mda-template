@@ -5,9 +5,9 @@ description = "Shared graph and middleware for Managed Agents."
 requires-python = ">=3.14"
 dependencies = [
     "managed-deepagents>=0.10.4",
-    "deepagents==0.7.55",
+    "deepagents==0.7.56",
     "langchain[mcp]>=1.7.1",
-    "langchain-anthropic>=1.9.2",
+    "langchain-anthropic>=1.9.3",
     # Fireworks models the dashboard offers, such as Kimi.
     "langchain-fireworks>=1.8.3,<2.0.0",
     # Gemini models the dashboard offers; it arrived only through deepagents before.
