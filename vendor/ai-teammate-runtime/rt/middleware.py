@@ -1442,6 +1442,7 @@ class ReportRepliesMiddleware(AgentMiddleware):
                         message
                         for message in since_last_reply(request.messages)
                         if not OutputLimitContinuationMiddleware.is_nudge(message)
+                        and not RunLoop.is_batch_nudge(message)
                     ]
                 ),
                 mid_turn=not inside and answered.yet,

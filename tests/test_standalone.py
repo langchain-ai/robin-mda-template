@@ -191,8 +191,7 @@ async def test_a_slack_turn_runs_with_a_local_backend(
     await _turn(store, context_root, "Run echo hello", context=context, run_id="run-1")
     commands = [str(call.args[0]) for call in sandbox.aexecute.await_args_list]
     assert any("echo hello" in command for command in commands)
-    answered = REQUESTS[1][0][-1]
-    assert isinstance(answered, ToolMessage)
+    answered = next(m for m in reversed(REQUESTS[1][0]) if isinstance(m, ToolMessage))
     assert "hello" in answered.text
     # A later turn on the same thread runs again, in the same sandbox.
     await _turn(store, context_root, "Thanks", context=context, run_id="run-2")
@@ -225,8 +224,7 @@ async def test_the_model_is_offered_only_what_its_prompt_describes(
     assert "- **share-a-patch**:" in system
     for hosted in _HOSTED:
         assert hosted not in system
-    read = REQUESTS[1][0][-1]
-    assert isinstance(read, ToolMessage)
+    read = next(m for m in reversed(REQUESTS[1][0]) if isinstance(m, ToolMessage))
     assert "git apply" in read.text
 
 

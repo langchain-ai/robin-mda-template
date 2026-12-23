@@ -72,7 +72,8 @@ from rt.backend import (
     run_call,
 )
 from rt.background_notices import RECORD_TOOLS, SENDER, BackgroundNotice
-from rt.input_messages import input_message_text
+from rt.input_messages import Fields, input_message_text
+from rt.prompts import prompt
 from rt.routing import Route, RouteClassifier
 from rt.tools import STATE_KEY, run_id
 
@@ -93,6 +94,14 @@ _TASK_CONTENT_MARKERS: Final = ("untrusted-worker-output", "untrusted-task-messa
 _TOLD_IN_FULL: Final = "<untrusted-worker-output>"
 # Starts the id of the message holding what the backend worked out for this run.
 _RUN_CONTEXT: Final = "run-context:"
+# The nudge after each step's tool results, asking the model for every independent call
+# in its next response at once (``prompts/runs/batch-nudge``). A line after the latest
+# tool results moves batching far more than the same line in the system prompt; each
+# copy stays in the conversation, byte-identical, so the provider's cache holds.
+_BATCH_NUDGE: Final = "batch-nudge:"
+_BATCH_NUDGE_ID: Final = "batch-nudge"
+_BATCH_NUDGE_SOURCE: Final = "batch_nudge"
+_BATCH_NUDGE_SENDER: Final = Provenance.harness(_BATCH_NUDGE_SOURCE).sender
 # The trace key for why Robin ended a run. Not ``end_reason``: the SDK's turn tracer
 # writes that one as the root run ends, over anything set before.
 _END_REASON: Final = "robin_end_reason"
@@ -355,7 +364,8 @@ class RunLoop:
                 provenance=Provenance(kind="context", sender=f"run:{key}"),
             )
             for key, text in guidance.latest(messages).items()
-            if key not in {"task-role", "code-tools"} and text != visible_guidance.get(key)
+            if key not in {"task-role", "code-tools", _BATCH_NUDGE_ID}
+            and text != visible_guidance.get(key)
         ]
         if context.instructions and context.instructions != latest_with_id(visible, _ROLE):
             added.append(
@@ -383,6 +393,8 @@ class RunLoop:
                     source="task_context",
                 )
             )
+        if messages and isinstance(messages[-1], ToolMessage):
+            added.append(self._batch_nudge())
         route = await self._route(held, [*visible, *added])
         if route is not None:
             self._backend.run.route, self._backend.run.route_kept = route.route, route.persist
@@ -419,6 +431,23 @@ class RunLoop:
                 fallback=None if model is None else model.fallback,
             ),
         )
+
+    @staticmethod
+    def _batch_nudge() -> HumanMessage:
+        return harness_message(
+            Fields({"instructions": prompt("runs/batch-nudge")}).element(
+                "dynamic-context", {"kind": "run", "id": _BATCH_NUDGE_ID}
+            ),
+            message_id=f"{_BATCH_NUDGE}{uuid.uuid4()}",
+            source=_BATCH_NUDGE_SOURCE,
+        )
+
+    @staticmethod
+    def is_batch_nudge(message: BaseMessage) -> bool:
+        """Whether ``message`` is the nudge this loop adds after tool results, which no
+        person wrote and the transcript never shows."""
+        provenance = Provenance.of(message)
+        return provenance is not None and provenance.sender == _BATCH_NUDGE_SENDER
 
     def _awaits_client(self, state: Mapping[str, object]) -> bool:
         """Whether the run waits on a call its client runs: its result is still the placeholder."""
