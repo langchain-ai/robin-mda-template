@@ -537,6 +537,9 @@ class Catalog(BaseModel):
     # person attaches into its sandbox, where the run reads them, so neither its model
     # calls nor its preparation carry their file blocks.
     thread_held_by_mda: bool = False
+    # Whether the run starts without the conversation of the thread's earlier runs, which
+    # its preparation tells it what it needs of. The thread's other state stays.
+    fresh_context: bool = False
 
     def names_only(self) -> Catalog:
         """This catalog as a run's context carries it: its tools by name alone.

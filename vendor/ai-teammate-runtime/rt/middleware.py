@@ -42,6 +42,7 @@ from uuid import UUID
 import httpx
 from deepagents.backends.protocol import BackendProtocol
 from deepagents.middleware import async_subagents
+from deepagents.middleware.summarization import SUMMARIZATION_EVENT_KEY
 from langchain.agents.middleware.types import (
     AgentMiddleware,
     AgentState,
@@ -56,7 +57,10 @@ from langchain_core.exceptions import ContextOverflowError
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import (
     AIMessage,
+    AnyMessage,
     BaseMessage,
+    HumanMessage,
+    RemoveMessage,
     ToolCall,
     ToolMessage,
     messages_from_dict,
@@ -66,7 +70,7 @@ from langchain_core.outputs import LLMResult
 from langchain_core.tools import BaseTool
 from langgraph.config import get_config, get_stream_writer
 from langgraph.errors import GraphBubbleUp
-from langgraph.graph.message import add_messages
+from langgraph.graph.message import REMOVE_ALL_MESSAGES, add_messages
 from langgraph.prebuilt.tool_node import ToolCallRequest, ToolRuntime
 from langgraph.runtime import Runtime
 from langgraph.types import Command
@@ -115,6 +119,7 @@ from runtime_api.loop import (
 )
 from runtime_api.model_errors import classify_exception, is_model_failure_reply
 from runtime_api.models import FABLE_MODEL_IDS, FallbackModels, chosen_model
+from runtime_api.provenance import Provenance
 from runtime_api.route_questions import TaskRoute
 from runtime_api.workers import LAUNCH_WORKER, WORKER_LAUNCHED, Launch, Launched, LaunchReply
 
@@ -199,6 +204,8 @@ _LAUNCH_RETRY_SECONDS: Final = (4.0, 12.0)
 # How long an inbox read started as a step's tools finished stands for the inbox at the
 # next model call; anything queued after it reaches the call after that one.
 _INBOX_AHEAD_SECONDS: Final = 0.5
+# On the last message a run's preparation adds.
+_RUN_CONTEXT: Final = Provenance.harness("run_context")
 
 
 def _merge(
@@ -652,6 +659,22 @@ class BackendRunMiddleware(AgentMiddleware[RunState]):
         thread_id = get_config().get("configurable", {}).get("thread_id")
         return thread_id if isinstance(thread_id, str) and thread_id else None
 
+    @staticmethod
+    def _without_earlier_runs(state: RunState) -> RunState:
+        """``state`` with only the messages this run was started with, and no summary of
+        those before them.
+
+        They follow the last reply, and the context of a run that was interrupted before
+        it made one.
+        """
+        started_with: list[AnyMessage] = []
+        for message in since_last_reply(state["messages"]):
+            if Provenance.of(message) == _RUN_CONTEXT:
+                started_with.clear()
+            elif isinstance(message, HumanMessage):
+                started_with.append(message)
+        return cast("RunState", {**state, "messages": started_with, SUMMARIZATION_EVENT_KEY: None})
+
     def _starts_thread(self, state: RunState) -> bool:
         """Whether this is the first run on its thread.
 
@@ -695,6 +718,9 @@ class BackendRunMiddleware(AgentMiddleware[RunState]):
         if state.get("open_swe_prepared_for") == invocation:
             await self._load_tool_specs()
             return None, True
+        fresh_context = self._backend.run.catalog.fresh_context
+        if fresh_context:
+            state = self._without_earlier_runs(state)
         # Asking for the sandbox takes a round trip; reading the tool specs needs none of
         # it, nor does preparing need them, and classifying the thread's route neither,
         # which goes on while it prepares.
@@ -787,6 +813,13 @@ class BackendRunMiddleware(AgentMiddleware[RunState]):
             if classifying is not None:
                 classifying.cancel()
         update = _apply(prepared.model_copy(update={"update": {**starting, **prepared.update}}))
+        if fresh_context:
+            update["messages"] = [
+                RemoveMessage(id=REMOVE_ALL_MESSAGES),
+                *state["messages"],
+                *messages_from_dict(prepared.messages),
+            ]
+            update[SUMMARIZATION_EVENT_KEY] = None
         self._backend.outbox.notify(RUN_STARTED, self._started(state, prepared))
         update = {**update, "open_swe_prepared_for": invocation}
         if (thread_id := self._thread_id()) is not None:
