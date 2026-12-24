@@ -11,6 +11,7 @@ from copy import copy
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from typing import Final
+from uuid import UUID
 
 import httpx
 import httpx2
@@ -27,6 +28,7 @@ from langgraph.pregel._messages import StreamMessagesHandler  # noqa: PLC2701
 from langgraph.pregel.protocol import StreamChunk
 from runtime_api.gateway_auth import GatewayFailure
 
+from rt.first_output import HIDDEN_TAGS
 from rt.models import is_first_chunk_deadline, middleware_retries
 
 logger = logging.getLogger(__name__)
@@ -51,6 +53,12 @@ class ModelOutput(AsyncCallbackHandler):
     def __init__(self) -> None:
         self.streamed = False
         self._messages: dict[str, tuple[StreamMessagesHandler, StreamChunk]] = {}
+        self._writing: UUID | None = None
+        self._written: list[str] = []
+
+    @property
+    def written(self) -> str:
+        return "".join(self._written).strip()
 
     def _forward(self, source: StreamMessagesHandler, chunk: StreamChunk) -> None:
         namespace, mode, data = chunk
@@ -83,8 +91,24 @@ class ModelOutput(AsyncCallbackHandler):
             )
         self._messages.clear()
 
-    async def on_llm_new_token(self, token: object, **kwargs: object) -> None:
+    async def on_llm_new_token(
+        self,
+        token: object,
+        *,
+        chunk: object = None,
+        run_id: UUID | None = None,
+        tags: list[str] | None = None,
+        **kwargs: object,
+    ) -> None:
         self.streamed = True
+        message = getattr(chunk, "message", None)
+        if HIDDEN_TAGS & set(tags or ()) or not isinstance(message, AIMessageChunk):
+            return
+        if not message.text:
+            return
+        if run_id != self._writing:
+            self._writing, self._written = run_id, []
+        self._written.append(message.text)
 
     async def on_llm_end(self, response: object, **kwargs: object) -> None:
         self.streamed = True

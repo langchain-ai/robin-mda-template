@@ -17,7 +17,8 @@ _MAX_BODY_CHARS: Final = 2000
 LAST_MODEL_ERROR_KEY: Final = "last_model_error"
 
 # The ``response_metadata`` key marking an answer the runtime wrote for a model call it
-# could not make (``outage`` or ``model_access``) or the provider refused (``refusal``).
+# could not make (``outage`` or ``model_access``), that timed out mid-reply (``timeout``)
+# or that the provider refused (``refusal``).
 # It is final: the loop posts it as it is instead of asking the model again for a reply
 # it cannot give.
 MODEL_FAILURE_REPLY_KEY: Final = "open_swe_model_failure"
@@ -76,6 +77,7 @@ _MODEL_FAILURE_CODES: Final = {
     "model_access": "model_access",
     "outage": "model_outage",
     "refusal": "model_refusal",
+    "timeout": "provider_timeout",
 }
 
 

@@ -105,10 +105,10 @@ logger = logging.getLogger(__name__)
 MODEL_CALL_TIMEOUT_SECONDS: Final = 900.0
 GEMINI_FIRST_OUTPUT_SECONDS: Final = 120.0
 _CAN_SWITCH_MODELS: Final[ContextVar[bool]] = ContextVar("can_switch_models", default=False)
-# Each main-agent attempt on OpenAI within the overall deadline. Its replies finish well
-# inside it; one still streaming past it has run away (a retry answers in seconds).
+# Each main-agent attempt on OpenAI within the overall deadline. A long reply can stream
+# for minutes; one still streaming past this has run away.
 # Its output keeps arriving, so ``stream_chunk_timeout`` never ends it; this does.
-OPENAI_ATTEMPT_TIMEOUT_SECONDS: Final = 150.0
+OPENAI_ATTEMPT_TIMEOUT_SECONDS: Final = 600.0
 # How long such an attempt's stream may go without text, a reasoning summary or a tool
 # call before it is cut, within that deadline. A stream can keep sending events that
 # carry none (Responses ``in_progress``, raw reasoning deltas langchain-openai drops),
@@ -172,6 +172,10 @@ MODEL_OUTAGE_MESSAGE: Final = (
     "502/503/overloaded). This is a temporary provider or gateway outage, not a "
     "problem with your task. My progress so far has been saved — please retrigger "
     "the run in a few minutes to continue."
+)
+MODEL_TIMEOUT_MESSAGE: Final = (
+    "The model timed out before it finished this reply, so it ends here. Send another "
+    "message and I'll pick it back up."
 )
 MODEL_REFUSAL_MESSAGE: Final = (
     "{provider} blocked {reply}. Asking the same thing again will likely be "
@@ -512,7 +516,8 @@ async def call_with_fallback(
 ) -> ModelResponse:
     """``request``, and again while it fails transiently, alternating with ``fallback``.
 
-    Without a fallback the call is made once. ``attempting`` hears before each attempt
+    Without a fallback the call is made once, and one that times out after the model wrote
+    text answers with that text and that it timed out. ``attempting`` hears before each attempt
     after the first whether it goes to the fallback; a fallback that cannot be built
     leaves the retries to the call's own model. A provider that refuses the workspace
     the model answers with why; any other error that is not transient raises at once.
@@ -594,6 +599,13 @@ async def call_with_fallback(
                 # provider is not asked: the person hears that this one declined.
                 output.supersede()
                 return _refusal_reply(refusal, attempt_request.model)
+            if fallback is None and isinstance(exc, ModelCallTimeoutError) and output.written:
+                logger.warning(
+                    "Model timed out mid-reply",
+                    extra={"model_timeout": {"attempt": made, **exception_fields(exc)}},
+                )
+                output.supersede()
+                return _failure_reply(f"{output.written}\n\n{MODEL_TIMEOUT_MESSAGE}", "timeout")
             if fallback is None or not is_transient(exc):
                 raise
             # The next attempt answers instead: what this one streamed is taken back.

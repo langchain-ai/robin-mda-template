@@ -18,7 +18,7 @@ from langchain_core.runnables.config import ensure_config, patch_config, var_chi
 from runtime_api.loop import FIRST_OUTPUT_AT_KEY, FIRST_TEXT_AT_KEY
 
 # Model calls no person sees stream, such as a classifier's.
-_HIDDEN_TAGS: Final = frozenset({"nostream", "langsmith:hidden"})
+HIDDEN_TAGS: Final = frozenset({"nostream", "langsmith:hidden"})
 
 
 class FirstOutput(AsyncCallbackHandler):
@@ -48,7 +48,7 @@ class FirstOutput(AsyncCallbackHandler):
         return min((text for _, text in self._calls.values() if text is not None), default=None)
 
     def _saw(self, run_id: UUID, tags: Sequence[str] | None, *, text: bool) -> None:
-        if _HIDDEN_TAGS & set(tags or ()):
+        if HIDDEN_TAGS & set(tags or ()):
             return
         now = self.now_ms()
         opened, text_at = self._calls.get(run_id, (now, None))
