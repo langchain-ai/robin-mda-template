@@ -8,7 +8,10 @@ first (``python -m evals.preflight``, open-swe/evals/preflight/README.md).
 """
 
 from collections.abc import Mapping
-from typing import Final, NotRequired, TypedDict
+from typing import Final, Literal, NotRequired, TypedDict
+
+# OpenAI's Daybreak tiers, sent as the Responses API's ``access_programs.cyber``.
+CyberAccessProgram = Literal["standard", "daybreak_blue", "daybreak_red"]
 
 
 class ModelOption(TypedDict):
@@ -23,6 +26,10 @@ class ModelOption(TypedDict):
     can_be_routed: NotRequired[bool]
     can_be_backup: NotRequired[bool]
     hidden: NotRequired[bool]
+    # The provider's name for the model, when the id names a variant of it.
+    provider_model: NotRequired[str]
+    # The Daybreak tier every request asks for; OpenAI refuses a tier the org lacks.
+    cyber_access: NotRequired[CyberAccessProgram]
 
 
 NEON_MODEL_ID: Final[str] = "google_genai:gemini-4-neon"
@@ -117,6 +124,30 @@ _ALL_MODELS: list[ModelOption] = [
         "default_effort": "xhigh",
         "supports_images": True,
         "context_window": 272_000,
+    },
+    # Only these OpenAI models serve Daybreak to the org (checked 2026-12-27); the others
+    # answer unsupported_access_program.
+    {
+        "id": "openai:gpt-6-sol-daybreak-blue",
+        "label": "GPT-6 Sol (Daybreak Blue)",
+        "provider_model": "gpt-6-sol",
+        "cyber_access": "daybreak_blue",
+        "efforts": ["none", "low", "medium", "high", "xhigh", "max"],
+        "default_effort": "xhigh",
+        "supports_images": True,
+        "context_window": 272_000,
+        "can_be_backup": False,
+    },
+    {
+        "id": "openai:gpt-6-luna-daybreak-blue",
+        "label": "GPT-6 Luna (Daybreak Blue)",
+        "provider_model": "gpt-6-luna",
+        "cyber_access": "daybreak_blue",
+        "efforts": ["none", "low", "medium", "high", "xhigh", "max"],
+        "default_effort": "xhigh",
+        "supports_images": True,
+        "context_window": 272_000,
+        "can_be_backup": False,
     },
     {
         "id": "google_genai:gemini-4-carbon",
@@ -227,3 +258,10 @@ def model_supports_images(model_id: str) -> bool:
 def model_context_window(model_id: str) -> int | None:
     option = _option(model_id)
     return None if option is None else option["context_window"]
+
+
+def provider_model(model_id: str) -> str:
+    """The name ``model_id``'s provider knows the model by, and reports it under."""
+    option = _option(model_id)
+    name = model_id.partition(":")[2]
+    return name if option is None else option.get("provider_model", name)

@@ -76,6 +76,9 @@ from runtime_api.model_catalog import (
 from runtime_api.model_catalog import (
     model_supports_images as model_supports_images,
 )
+from runtime_api.model_catalog import (
+    provider_model as provider_model,
+)
 
 if TYPE_CHECKING:
     from runtime_api.gateway_auth import GatewayBearer
@@ -455,7 +458,7 @@ def _configure_openai_responses_kwargs(model_kwargs: dict[str, object]) -> None:
         model_kwargs["include"] = [*include, "reasoning.encrypted_content"]
 
 
-def _openai_profile(model_id: str) -> dict[str, object] | None:
+def _openai_profile(model_id: str, name: str) -> dict[str, object] | None:
     """Model profile with the catalog's context window for OpenAI-SDK providers."""
     context_window = model_context_window(model_id)
     if not model_id.startswith(("openai:", "xai:")) or context_window is None:
@@ -463,7 +466,7 @@ def _openai_profile(model_id: str) -> dict[str, object] | None:
     # The bundled profile has no public accessor; init_chat_model imports this module next anyway.
     from langchain_openai.chat_models.base import _get_default_model_profile  # noqa: PLC2701
 
-    profile: dict[str, object] = dict(_get_default_model_profile(model_id.partition(":")[2]))
+    profile: dict[str, object] = dict(_get_default_model_profile(name))
     profile["max_input_tokens"] = context_window
     return profile
 
@@ -522,12 +525,22 @@ def model_init_kwargs(
             elif isinstance(betas, list) and beta not in betas:
                 model_kwargs["betas"] = [*betas, beta]
 
-    init_model_id = model_id
-    if model_id.startswith(("baseten:", "xai:", "langsmith:")):
-        init_model_id = model_id.split(":", 1)[1]
+    provider = model_id.partition(":")[0]
+    name = provider_model(model_id)
+    if (option := _option(model_id)) is not None:
+        if (cyber := option.get("cyber_access")) is not None:
+            extra = model_kwargs.get("model_kwargs")
+            model_kwargs["model_kwargs"] = {
+                **(extra if isinstance(extra, Mapping) else {}),
+                "access_programs": {"cyber": cyber},
+            }
+
+    init_model_id = f"{provider}:{name}"
+    if provider in ("baseten", "xai", "langsmith"):
+        init_model_id = name
         model_kwargs["model_provider"] = "openai"
 
-    openai_profile = _openai_profile(model_id)
+    openai_profile = _openai_profile(model_id, name)
     if openai_profile is not None:
         model_kwargs["profile"] = openai_profile
     return init_model_id, model_kwargs
