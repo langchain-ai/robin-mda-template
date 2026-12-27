@@ -22,8 +22,8 @@ import socket
 import time
 import uuid
 from collections import OrderedDict
-from collections.abc import Callable, Iterator, Mapping, Sequence
-from contextlib import contextmanager
+from collections.abc import AsyncIterator, Callable, Iterator, Mapping, Sequence
+from contextlib import asynccontextmanager, contextmanager
 from contextvars import ContextVar
 from typing import ClassVar, Final, Literal, Protocol, cast
 from weakref import WeakKeyDictionary
@@ -39,6 +39,8 @@ from langchain_core.messages import (
 )
 from langgraph.config import get_config
 from langgraph.runtime import get_runtime
+from langsmith import trace as langsmith_trace
+from langsmith.run_trees import RunTree
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -58,7 +60,7 @@ from runtime_api.workers import ADOPT, Adopt
 
 from rt.kinds import KINDS, Graph
 from rt.outbox import Outbox
-from rt.tracing import TurnTrace
+from rt.tracing import TurnTrace, span_headers
 
 logger = logging.getLogger(__name__)
 
@@ -787,6 +789,28 @@ class OpenSweBackend:
             )
         return await self._post(path, body, seconds=timeout, delivery=delivery, trace=headers)
 
+    @asynccontextmanager
+    async def _trace_post(
+        self, url: str, trace: Mapping[str, str] | None
+    ) -> AsyncIterator[RunTree | None]:
+        """Record an outbound backend HTTP call as a hidden LangSmith span inside a live trace."""
+        parent = self.run.trace.http_parent(trace)
+        if parent is None:
+            yield None
+            return
+        client = parent.client if isinstance(parent, RunTree) else None
+        async with langsmith_trace(
+            f"POST {url}",
+            run_type="chain",
+            inputs={},
+            parent=parent,
+            client=client,
+        ) as span:
+            yield span
+            # Tag only on success: SmithDB ignores empty tag lists on patch, so clearing a
+            # start-time hidden tag on failure would leave failed attempts hidden.
+            span.tags = [*(span.tags or ()), "langsmith:hidden"]
+
     async def _post(
         self,
         path: str,
@@ -807,17 +831,25 @@ class OpenSweBackend:
             **(TurnTrace.current_headers() if trace is None else trace),
             "Authorization": f"Bearer {bearer}",
         }
+        url = f"{self._base}{path}"
+        span_url = url.split("?", 1)[0]
         waits = iter(_RETRY_SECONDS)
         while True:
             started = asyncio.get_running_loop().time()
             try:
-                response = await _CONNECTIONS.client().post(
-                    f"{self._base}{path}",
-                    headers=headers,
-                    json=dict(body),
-                    timeout=httpx2.Timeout(seconds, connect=min(seconds, _CONNECT_SECONDS)),
-                )
-                response.raise_for_status()
+                async with self._trace_post(span_url, trace) as span:
+                    attempt_headers = (
+                        {**span_headers(span), "Authorization": f"Bearer {bearer}"}
+                        if trace is None and span is not None and span.trace_id
+                        else headers
+                    )
+                    response = await _CONNECTIONS.client().post(
+                        url,
+                        headers=attempt_headers,
+                        json=dict(body),
+                        timeout=httpx2.Timeout(seconds, connect=min(seconds, _CONNECT_SECONDS)),
+                    )
+                    response.raise_for_status()
                 break
             except httpx2.HTTPError as exc:
                 elapsed = asyncio.get_running_loop().time() - started

@@ -13,9 +13,16 @@ from langchain.agents.middleware.types import ModelRequest, ModelResponse
 from langchain_core.callbacks import AsyncCallbackManager, CallbackManager
 from langchain_core.runnables.config import ensure_config
 from langchain_core.tracers.langchain import LangChainTracer
-from langsmith import get_tracing_context, run_helpers, set_runtime_overrides, tracing_context
+from langsmith import (
+    get_current_run_tree,
+    get_tracing_context,
+    run_helpers,
+    set_runtime_overrides,
+    tracing_context,
+)
 from langsmith.run_helpers import _set_tracing_context  # noqa: PLC2701 - outlives the factory
 from langsmith.run_trees import RunTree
+from langsmith.utils import tracing_is_enabled
 from pydantic import JsonValue
 
 logger = logging.getLogger(__name__)
@@ -285,32 +292,60 @@ class TurnTrace:
             self.root.metadata["nonzero_shell_exits"] = self._nonzero_shell_exits
 
     @staticmethod
+    def _is_live(span: RunTree | None) -> bool:
+        return (
+            span is not None
+            and span.end_time is None
+            and not span.extra.get("__disabled")
+            and bool(span.trace_id)
+        )
+
+    @staticmethod
+    def current_span() -> RunTree | None:
+        """The running LangChain span for this call, or ``None`` outside an open traced call."""
+        try:
+            config = ensure_config()
+            callbacks = config.get("callbacks")
+            if not isinstance(callbacks, (AsyncCallbackManager, CallbackManager)):
+                return None
+            for tracer in callbacks.handlers:
+                if not isinstance(tracer, LangChainTracer):
+                    continue
+                span = tracer.run_map.get(str(callbacks.parent_run_id))
+                if not TurnTrace._is_live(span):
+                    return None
+                return span
+        except Exception:
+            logger.warning("Could not read the running span's trace headers", exc_info=True)
+        return None
+
+    @staticmethod
     def current_headers() -> dict[str, str]:
         """Distributed-tracing headers for the running call's span, so a backend hook nests under it.
 
         Only the trace position and destination travel: the span's metadata and tags
         stay out, since the backend sets its own and they can outgrow a header.
         """
-        try:
-            config = ensure_config()
-            callbacks = config.get("callbacks")
-            if not isinstance(callbacks, (AsyncCallbackManager, CallbackManager)):
-                return {}
-            for tracer in callbacks.handlers:
-                if not isinstance(tracer, LangChainTracer):
-                    continue
-                span = tracer.run_map.get(str(callbacks.parent_run_id))
-                if (
-                    span is None
-                    or span.end_time is not None
-                    or span.extra.get("__disabled")
-                    or not span.trace_id
-                ):
-                    return {}
-                return span_headers(span)
-        except Exception:
-            logger.warning("Could not read the running span's trace headers", exc_info=True)
-        return {}
+        span = TurnTrace.current_span()
+        return span_headers(span) if span is not None else {}
+
+    def http_parent(
+        self, trace_headers: Mapping[str, str] | None
+    ) -> RunTree | Mapping[str, str] | None:
+        """The live span an outbound backend HTTP call should nest under, or ``None`` outside a trace."""
+        if not tracing_is_enabled():
+            return None
+        if trace_headers is not None:
+            if trace_headers.get("langsmith-trace"):
+                return trace_headers
+            return self.root if self._is_live(self.root) else None
+        current = get_current_run_tree()
+        if current is not None and self._is_live(current):
+            return current
+        current = self.current_span()
+        if current is not None and self._is_live(current):
+            return current
+        return self.root if self._is_live(self.root) else None
 
     def end(
         self,
