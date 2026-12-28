@@ -65,6 +65,7 @@ from rt.tracing import TurnTrace, span_headers
 logger = logging.getLogger(__name__)
 
 BACKEND_URL_ENV: Final = "OPEN_SWE_BACKEND_URL"
+MCP_PATH: Final = "/robin/mcp"
 # Graph state the backend's hooks read that MDA's own middleware keeps.
 # The graph state the backend's hooks keep, which goes back with every call.
 STATE_KEY: Final = "open_swe_state"

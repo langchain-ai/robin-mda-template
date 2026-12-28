@@ -57,6 +57,7 @@ from rt.backend import (
 from rt.git_evidence import turn_git
 from rt.input_messages import input_message_timestamps
 from rt.local_tools import LocalTool, run_locally, runs_locally
+from rt.robin_mcp import call_on_mcp
 from rt.sandbox_use import SandboxUse
 from rt.session_handoff import HeldSessions
 from rt.team_review import TeamReview
@@ -238,7 +239,11 @@ async def _operate(
     )
     started = time.time_ns()
     try:
-        answer = await call(backend, OPERATION, request, timeout=_seconds(spec, arguments))
+        seconds = _seconds(spec, arguments)
+        if spec.through_mcp:
+            answer = await call_on_mcp(backend, request, timeout=seconds)
+        else:
+            answer = await call(backend, OPERATION, request, timeout=seconds)
     except BackendTimeoutError:
         logger.warning("The backend did not answer an operation", exc_info=True)
         return ToolMessage(content=_TIMED_OUT, tool_call_id=tool_call_id, status="error")
