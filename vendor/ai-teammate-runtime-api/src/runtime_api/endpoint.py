@@ -19,6 +19,7 @@ API_PATH: Final = API_PREFIX + "{endpoint}"
 # signed with the secret both share (``MDA_SERVICE_SECRET``), not a run token.
 CHANNEL_API_PREFIX: Final = "/mda/channel-api/"
 CHANNEL_API_PATH: Final = CHANNEL_API_PREFIX + "{endpoint}"
+MCP_PATH: Final = "/robin/mcp"
 # A tool call can run a long command.
 LONG_CALL_SECONDS: Final = 1800.0
 # A tool call that only reads the backend's own records or Slack.

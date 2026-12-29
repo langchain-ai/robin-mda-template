@@ -55,17 +55,16 @@ from runtime_api.endpoint import Delivery, call
 from runtime_api.loop import VISIBLE_FROM, RunCall, ToolCallReport
 from runtime_api.provenance import Provenance
 from runtime_api.sandbox_setup import GitIdentity
-from runtime_api.tool_search import TOOL_SPECS, ToolNames
 from runtime_api.workers import ADOPT, Adopt
 
 from rt.kinds import KINDS, Graph
 from rt.outbox import Outbox
+from rt.tool_list import list_named_tools
 from rt.tracing import TurnTrace, span_headers
 
 logger = logging.getLogger(__name__)
 
 BACKEND_URL_ENV: Final = "OPEN_SWE_BACKEND_URL"
-MCP_PATH: Final = "/robin/mcp"
 # Graph state the backend's hooks read that MDA's own middleware keeps.
 # The graph state the backend's hooks keep, which goes back with every call.
 STATE_KEY: Final = "open_swe_state"
@@ -525,8 +524,7 @@ class Run:
             return None
         kept = LISTED_SPECS.granted(catalog)
         if kept is None:
-            names = ToolNames(run_id=run_id, names=catalog.tool_names)
-            operations = (await call(self.backend, TOOL_SPECS, names)).tools
+            operations = await list_named_tools(self.backend, catalog, run_id, catalog.tool_names)
             LISTED_SPECS.keep(catalog, operations)
         else:
             operations = kept

@@ -1,9 +1,10 @@
 from typing import Final
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
+from runtime_api.endpoint import MCP_PATH
 from runtime_api.operations import OperationResult, RunOperation
 
-from rt.backend import MCP_PATH, BackendCallError, OpenSweBackend
+from rt.backend import BackendCallError, OpenSweBackend
 
 
 class _Text(BaseModel):

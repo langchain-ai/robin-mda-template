@@ -549,6 +549,7 @@ class Catalog(BaseModel):
     # once per process to search and resolve them itself (``runtime_api.tool_search``).
     # Every backend names one; a run with none finds nothing.
     tool_set: str | None = None
+    list_tools_on_mcp: bool = Field(default=False, exclude_if=lambda value: not value)
     # A digest of the specs of the tools it names, in the order it names them and without
     # their grants (``names_only``): the run keeps the specs it read by it, so runs that
     # name the same specs read them once per process, whoever each acts for. None from a

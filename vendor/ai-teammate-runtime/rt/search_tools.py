@@ -34,22 +34,18 @@ from langgraph.types import Command
 from langsmith import get_current_run_tree, trace
 from pydantic import JsonValue, ValidationError
 from runtime_api.catalog import SEARCH_TOOLS, Catalog, ToolSpec
-from runtime_api.endpoint import call
-from runtime_api.operations import RunRequest
 from runtime_api.tool_search import (
     DETAILED,
     LATE_TOOLS,
-    RESOLVE,
-    TOOL_SET,
     KeptTools,
     ToolIndex,
-    ToolLookup,
 )
 
 from rt.backend import BackendCallError, OpenSweBackend, Run, RunLocal
 from rt.models import calls_google_genai
 from rt.prompts import prompt
 from rt.sandbox_use import SandboxUse
+from rt.tool_list import find_tool, list_late_tools, list_saved_tools
 from rt.tools import run_id
 
 logger = logging.getLogger(__name__)
@@ -100,7 +96,7 @@ class _LateToolSearch:
                 return
             try:
                 async with asyncio.timeout(LATE_TOOLS.seconds):
-                    late = await call(run.backend, LATE_TOOLS, RunRequest(run_id=run_id()))
+                    late = await list_late_tools(run.backend, run.catalog, run_id())
             except (BackendCallError, TimeoutError, JSONDecodeError, ValidationError) as exc:
                 logger.warning(
                     "Could not refresh late MCP tools", extra={"error_type": type(exc).__name__}
@@ -132,9 +128,9 @@ async def _read_set(backend: OpenSweBackend) -> _StartupToolIndex:
     """The run's set, read from the backend and indexed, in a span of the trace that waits
     on it: a set may come to megabytes, and nothing else shows where that wait went."""
     if get_current_run_tree() is None:
-        return _StartupToolIndex(await call(backend, TOOL_SET, RunRequest(run_id=run_id())))
+        return _StartupToolIndex(await list_saved_tools(backend, backend.run.catalog, run_id()))
     async with trace("tool_set.read", run_type="chain") as span:
-        index = _StartupToolIndex(await call(backend, TOOL_SET, RunRequest(run_id=run_id())))
+        index = _StartupToolIndex(await list_saved_tools(backend, backend.run.catalog, run_id()))
         span.add_metadata({"tool_set.tools": len(index.kept.tools)})
         return index
 
@@ -179,8 +175,7 @@ async def resolve_tool(backend: OpenSweBackend, name: str) -> ToolSpec | None:
         mcp_name = name.startswith("mcp_") or (name.startswith("mcp") and name[3:4].isupper())
         if not (mcp_name and run.catalog.mcp_pending and _late_search.get(run).pending):
             return None
-    lookup = ToolLookup(run_id=run_id(), name=name)
-    resolved = await call(backend, RESOLVE, lookup)
+    resolved = await find_tool(backend, backend.run.catalog, run_id(), name)
     if resolved.pending and resolved.tool is None:
         raise McpToolsPendingError(
             f"{name} did not run: integration tools are still loading. Retry shortly."
