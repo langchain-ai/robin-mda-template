@@ -121,7 +121,17 @@ from runtime_api.model_errors import classify_exception, is_model_failure_reply
 from runtime_api.models import FABLE_MODEL_IDS, FallbackModels, chosen_model
 from runtime_api.provenance import Provenance
 from runtime_api.route_questions import TaskRoute
-from runtime_api.workers import LAUNCH_WORKER, WORKER_LAUNCHED, Launch, Launched, LaunchReply
+from runtime_api.workers import (
+    LAUNCH_WORKER,
+    LAUNCH_WORKER_TOOL,
+    TRACKED_BY_OPEN_SWE,
+    WORKER_ENDED,
+    WORKER_LAUNCHED,
+    Launch,
+    Launched,
+    LaunchReply,
+    WorkerEnded,
+)
 
 from rt.backend import (
     BackendCallError,
@@ -163,11 +173,6 @@ _json_content = TypeAdapter(str | list[JsonValue])
 _SHADOW_REVIEW_GRACE_SECONDS: Final = 5
 
 DISPLAY_DESCRIPTION: Final = "display_description"
-LAUNCH_WORKER_TOOL: Final = "start_async_task"
-# deepagents' tools for the tasks it tracks; Open SWE's task tools track its workers.
-_TRACKED_BY_OPEN_SWE: Final = frozenset(
-    {"check_async_task", "update_async_task", "cancel_async_task", "list_async_tasks"}
-)
 WORKER_GRANT_KEY: Final = "__worker_grant"
 # The catalog a run's graph is built from, planned by the backend as the run starts.
 CATALOG_KEY: Final = "__catalog"
@@ -624,6 +629,10 @@ class BackendRunMiddleware(AgentMiddleware[RunState]):
 
     @hook_config(can_jump_to=["end"])
     async def abefore_agent(self, state: RunState, runtime: Runtime) -> dict[str, object] | None:
+        if not self._backend.run.has_run:
+            # A turn the platform starts without the context Robin dispatched has nothing to
+            # act as: it fails, rather than run on the deployment's own key and no catalog.
+            raise BackendCallError("No Robin credentials on this run")
         turn_git(self._backend.run).carry(state)
         update, opened = await self._before_agent(state, runtime)
         if update is not None and update.get("jump_to") == "end":
@@ -1563,7 +1572,8 @@ class RuntimeToolsMiddleware(AgentMiddleware):
 
 class _Launched(BaseModel):
     thread_id: str
-    run_id: str
+    # None where the launch names no run, as a sandbox deployment's.
+    run_id: str | None = None
 
 
 class _LaunchErrors(logging.Filter):
@@ -1604,6 +1614,84 @@ def _transient(error: BaseException) -> bool:
     )
 
 
+def _child_run(message: BaseMessage) -> dict[str, object] | None:
+    """The origin of a message a sandbox deployment added because a run on a thread this
+    one started ended; None for any other message."""
+    origin = message.additional_kwargs.get("origin")
+    if isinstance(message, HumanMessage) and isinstance(origin, dict):
+        if origin.get("type") == "child_run":
+            return cast(dict[str, object], origin)
+    return None
+
+
+class WorkerReportsMiddleware(AgentMiddleware):
+    """Show a coordinator's model Open SWE's report of each worker's run ending, in place of
+    the message its deployment adds to say so.
+
+    A sandbox deployment adds that message to the coordinator's thread itself, with a
+    ``child_run`` origin, whether it starts the coordinator's turn or joins one running.
+    Each model call reads Open SWE's report in its place: the task, the worker's link and
+    its result; or nothing, for a worker that was silenced or cancelled, or a run that
+    waits for a person. Any other child's message stays as the deployment wrote it.
+
+    The thread keeps the deployment's message: its transcript, which the deployment
+    keeps, can't take a program's rewrite. The backend records each report as it answers,
+    and the dashboard draws the recorded report where the message is.
+    """
+
+    def __init__(self, backend: OpenSweBackend) -> None:
+        self._backend = backend
+        # By message id: the backend answers a message the same way every time.
+        self._reports: dict[str, AnyMessage | None] = {}
+        self._kept: set[str] = set()
+
+    async def _report(self, message: BaseMessage, origin: dict[str, object]) -> None:
+        reply = await call(
+            self._backend,
+            WORKER_ENDED,
+            WorkerEnded(
+                thread_id=str(origin.get("thread_id")),
+                run_id=str(origin.get("run_id")),
+                status=str(origin.get("status")),
+                paused=origin.get("paused") is True,
+                text=message.text,
+                message_id=str(message.id),
+            ),
+        )
+        if reply.keep:
+            self._kept.add(str(message.id))
+        else:
+            self._reports[str(message.id)] = (
+                None
+                if reply.message is None
+                else cast(AnyMessage, messages_from_dict([reply.message])[0])
+            )
+
+    async def awrap_model_call(
+        self,
+        request: ModelRequest,
+        handler: Callable[[ModelRequest], Awaitable[ModelResponse]],
+    ) -> ModelResponse:
+        shown: list[AnyMessage] = []
+        replaced = False
+        for message in request.messages:
+            origin = _child_run(message)
+            if origin is None or not message.id or message.id in self._kept:
+                shown.append(message)
+                continue
+            if message.id not in self._reports:
+                await self._report(message, origin)
+                if message.id in self._kept:
+                    shown.append(message)
+                    continue
+            replaced = True
+            if (report := self._reports[message.id]) is not None:
+                shown.append(report)
+        if not replaced:
+            return await handler(request)
+        return await handler(request.override(messages=shown))
+
+
 class AsyncWorkerLaunchMiddleware(AgentMiddleware):
     """Launch task workers with deepagents' ``start_async_task``, each an Open SWE worker.
 
@@ -1612,7 +1700,8 @@ class AsyncWorkerLaunchMiddleware(AgentMiddleware):
     worker's context when the worker ends. Instead the worker gets a worker grant to
     adopt a run token of its own, and no assistant of this agent's to wake. Open SWE
     registers it under this agent's task and returns its results as task messages,
-    so deepagents does not track the task here, and its own task tools stay unused.
+    so neither deepagents nor the platform tracks the task here: their task tools aren't
+    offered, and a call to one is refused.
 
     A launch MDA failed to start for a reason that may pass is made again, for the
     same tool call, with a grant for that same call: a worker an earlier attempt
@@ -1629,12 +1718,14 @@ class AsyncWorkerLaunchMiddleware(AgentMiddleware):
         request: ModelRequest,
         handler: Callable[[ModelRequest], Awaitable[ModelResponse]],
     ) -> ModelResponse:
-        # deepagents' launch, with the worker's model to pick as well.
+        # The launch, with the worker's model to pick as well; the task tools Robin's own
+        # replace aren't offered.
         tools = [
             self._tools.extended(tool, _WORKER_PROPERTIES)
             if isinstance(tool, BaseTool) and tool.name == LAUNCH_WORKER_TOOL
             else tool
             for tool in request.tools
+            if not (isinstance(tool, BaseTool) and tool.name in TRACKED_BY_OPEN_SWE)
         ]
         return await handler(request.override(tools=tools))
 
@@ -1645,7 +1736,7 @@ class AsyncWorkerLaunchMiddleware(AgentMiddleware):
     ) -> ToolMessage | Command:
         tool_call = request.tool_call
         tool_call_id = tool_call.get("id") or ""
-        if tool_call["name"] in _TRACKED_BY_OPEN_SWE:
+        if tool_call["name"] in TRACKED_BY_OPEN_SWE:
             return _refused(
                 tool_call["name"],
                 tool_call_id,
@@ -1815,7 +1906,12 @@ def _launch_runtime(runtime: ToolRuntime, grant: str, catalog: dict[str, JsonVal
 
 
 def _launched_task(result: ToolMessage | Command) -> _Launched | None:
-    """The thread and run ``start_async_task`` launched, from the task it would track."""
+    """The thread and run ``start_async_task`` launched: from the task deepagents would
+    track, or the thread a sandbox deployment's launch answers with as its artifact."""
+    if isinstance(result, ToolMessage) and result.status != "error":
+        artifact = result.artifact
+        if isinstance(artifact, Mapping) and isinstance(artifact.get("thread_id"), str):
+            return _Launched(thread_id=artifact["thread_id"])
     update = result.update if isinstance(result, Command) else None
     tasks = update.get("async_tasks") if isinstance(update, Mapping) else None
     if not isinstance(tasks, Mapping) or len(tasks) != 1:

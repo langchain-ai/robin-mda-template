@@ -59,7 +59,12 @@ from langsmith.sandbox import (
     SandboxConnectionError,
     SandboxNotReadyError,
 )
-from managed_deepagents import ManagedServerRuntime, RunEndingError, define_sandbox
+from managed_deepagents import (
+    ManagedServerRuntime,
+    RunEndingError,
+    define_sandbox,
+    deployment_runtime,
+)
 from managed_deepagents._sandbox_proxy import ProxyConfigRefusedError  # noqa: PLC2701
 from managed_deepagents.sandbox import SandboxDefinition, normalize_sandbox_options
 from pydantic import JsonValue
@@ -186,7 +191,18 @@ def definition(
 
 
 def declared_sandbox() -> SandboxDefinition:
-    """The sandbox every run's catalog picks from."""
+    """The sandbox the agent works in, as ``sandbox/__init__.py`` declares it for the build.
+
+    On a sandbox deployment, its thread's box, which the thread's environment shares with a
+    coordinator's workers: the backend finds it by the environment, and only a command's
+    timeout is Robin's. On an Agent Server, a LangSmith sandbox each run's catalog picks:
+    Robin's backend reaches it by ID, LangSmith's proxy asks the backend for its commands'
+    GitHub credentials, and a task worker shares its coordinator's.
+    """
+    if deployment_runtime() == "sandbox":
+        from sandbox import sandbox  # noqa: PLC0415 - the build's own declaration
+
+        return sandbox
     return define_sandbox(default_timeout=EXECUTE_TIMEOUT_SECONDS, resolve=_resolved)
 
 

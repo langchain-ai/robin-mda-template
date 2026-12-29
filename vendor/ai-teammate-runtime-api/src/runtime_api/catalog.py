@@ -505,6 +505,10 @@ class Catalog(BaseModel):
     browser_offered: bool = False
     # Where the Agent Server reports a launched worker's run ending; None launches none.
     worker_webhook: str | None = None
+    # Whether the run's deployment tells a coordinator itself when its worker's run ends (a
+    # sandbox deployment's ``child_run`` message), so the worker asks for no webhook and
+    # leaves the coordinator to be told.
+    native_worker_reports: bool = False
     # The most model calls one run of the graph makes; None leaves it to the runtime.
     model_call_limit: int | None = None
     # Where the run's skills are (``runtime_api.skills``), a later source's skill

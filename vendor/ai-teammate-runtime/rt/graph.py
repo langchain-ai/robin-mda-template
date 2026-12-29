@@ -14,6 +14,7 @@ from deepagents.backends import CompositeBackend, FilesystemBackend
 from deepagents.backends.protocol import BackendProtocol
 from langchain.agents.middleware import AgentMiddleware
 from langchain_core.language_models import BaseChatModel
+from managed_deepagents import deployment_runtime
 from managed_deepagents.sandbox import SandboxDefinition
 
 from rt.backend import OpenSweBackend
@@ -37,6 +38,7 @@ from rt.middleware import (
     DescribedToolsMiddleware,
     ReportRepliesMiddleware,
     RuntimeToolsMiddleware,
+    WorkerReportsMiddleware,
 )
 from rt.model_calls import OutputLimitContinuationMiddleware, model_call_guards
 from rt.run_prompt import RunPromptMiddleware
@@ -242,6 +244,7 @@ def build_parts(
         ]
         return merged
 
+    in_thread_box = deployment_runtime() == "sandbox"
     # This agent's own, as the agent a worker is; deepagents passes no middleware down.
     # Middleware types are invariant in the state they extend; the agent merges them all.
     middleware = cast(
@@ -249,8 +252,9 @@ def build_parts(
         [
             BackendRunMiddleware(
                 backend,
-                opened_sandbox,
-                booted_sandbox,
+                # In a thread box the agent opens nothing: the box runs the program, and the
+                # backend binds the thread to its environment's box.
+                *((None, None) if in_thread_box else (opened_sandbox, booted_sandbox)),
                 read_ahead=[RUN_GATEWAY.read_ahead, org_skills.read_ahead, my_skills.read_ahead],
                 pre_model=[refresh_checkouts, breakout_and_stamp],
             ),
@@ -284,7 +288,11 @@ def build_parts(
     return Parts(
         subagents=subagents,
         middleware=middleware,
-        worker_middleware=[*middleware, AsyncWorkerLaunchMiddleware(backend)],
+        worker_middleware=[
+            *middleware,
+            AsyncWorkerLaunchMiddleware(backend),
+            WorkerReportsMiddleware(backend),
+        ],
         sandbox=declared_sandbox(),
         routes=routes,
     )
