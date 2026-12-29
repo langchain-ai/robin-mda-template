@@ -1,6 +1,6 @@
 from typing import Final
 
-from pydantic import BaseModel, Field, JsonValue
+from pydantic import BaseModel, ConfigDict, Field, JsonValue
 from runtime_api.operations import OperationResult, RunOperation
 
 from rt.backend import MCP_PATH, BackendCallError, OpenSweBackend
@@ -10,9 +10,14 @@ class _Text(BaseModel):
     text: str
 
 
+class _FullResult(OperationResult):
+    content: str | list[JsonValue] | None = None
+
+
 class _ResultMeta(BaseModel):
     json_content: bool = Field(default=False, alias="robin/json_content")
     message_id: str | None = Field(default=None, alias="robin/message_id")
+    result: _FullResult | None = Field(default=None, alias="robin/result")
 
 
 class _ToolResult(BaseModel):
@@ -27,10 +32,13 @@ class _Error(BaseModel):
 
 
 class _Response(BaseModel):
+    model_config = ConfigDict(hide_input_in_errors=True)
+
     result: _ToolResult | None = None
     error: _Error | None = None
 
 
+_RUN_DATA: Final = {"state", "messages", "credentials", "local_review"}
 _NO_RESULT: Final = "Robin's MCP server answered without a result"
 
 
@@ -48,6 +56,9 @@ async def call_on_mcp(
                 "robin/grant": request.grant,
                 "robin/run_id": request.run_id,
                 "robin/tool_call_id": request.request_id,
+                "robin/run_data": request.model_dump(
+                    mode="json", include=_RUN_DATA, exclude_defaults=True
+                ),
             },
         },
     }
@@ -57,8 +68,11 @@ async def call_on_mcp(
         raise BackendCallError(f"{request.name} failed: {answer.error.message}")
     if answer.result is None:
         raise BackendCallError(_NO_RESULT)
+    text = "\n".join(block.text for block in answer.result.content)
+    if (full := answer.result.meta.result) is not None:
+        return full if full.content is not None else full.model_copy(update={"content": text})
     return OperationResult(
-        content="\n".join(block.text for block in answer.result.content),
+        content=text,
         status="error" if answer.result.is_error else "success",
         json_content=answer.result.meta.json_content,
         message_id=answer.result.meta.message_id,

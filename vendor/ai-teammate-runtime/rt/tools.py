@@ -240,7 +240,7 @@ async def _operate(
     started = time.time_ns()
     try:
         seconds = _seconds(spec, arguments)
-        if spec.through_mcp:
+        if spec.uses_mcp:
             answer = await call_on_mcp(backend, request, timeout=seconds)
         else:
             answer = await call(backend, OPERATION, request, timeout=seconds)
