@@ -1,4 +1,5 @@
-"""What a run may read and save of memory, checked on every file tool call.
+"""The rules for Robin's memory: which layers load when a run starts, and which memory files
+its file tools may read or write.
 
 A person's own layer is theirs alone: MDA only mounts it for them. Robin's layer is saved only
 from a public channel, so nothing said in a DM, private channel or group DM reaches everyone.
@@ -11,6 +12,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Final, Literal
 
+from managed_deepagents import ManagedServerRuntime, MemoryDefinition, MemoryLayer, define_memory
+from pydantic import BaseModel, ConfigDict
 from runtime_api.catalog import MemoryScope
 
 from rt.auto_review import PATH_ARGUMENTS
@@ -21,6 +24,12 @@ _AGENT: Final = "/memories/agent"
 _USER: Final = "/memories/user"
 _WRITES: Final = frozenset({"write_file", "edit_file"})
 _SEARCHES: Final = frozenset({"grep", "glob"})
+# A run started by a Slack message can load memory. One started by a GitHub or Linear message
+# can't, even in a private repository. Runs that aren't started by channel messages like web chats
+# are not limited by this.
+_CHANNEL_WITH_MEMORY: Final = "slack"
+# What MDA's ingress stamps on the caller of a run a channel started.
+_CHANNEL_CALLER: Final = ("mda_source_provider", "mda_source_thread_id")
 
 # ``outsiders``: the conversation may be seen outside the company. ``delete``: a delete.
 # ``elsewhere``: a save outside the two memories. ``public``: a save to Robin's memory from
@@ -41,12 +50,55 @@ class Refusal:
         return prompt("memory/refusal", kind=self.kind, path=self.path)
 
 
+class MemoryLayers(BaseModel):
+    """The memory layers a graph is built with. MDA loads whatever is chosen here without
+    checking the scope; it only skips ``user`` when the run has no person."""
+
+    model_config = ConfigDict(frozen=True)
+
+    agent: bool = False
+    user: bool = False
+
+    @property
+    def mounted(self) -> bool:
+        return self.agent or self.user
+
+    def definition(self) -> MemoryDefinition | None:
+        """The layers for ``define_deep_agent``. None, not left out, when there are none:
+        MDA would otherwise mount ``memory.py``'s."""
+        if not self.mounted:
+            return None
+        return define_memory(
+            agent=MemoryLayer() if self.agent else None,
+            user=MemoryLayer() if self.user else None,
+        )
+
+
 class MemoryPolicy:
-    """The memory calls a run with ``scope`` may make."""
+    """Decides what a run with ``scope`` may do with memory."""
 
     def __init__(self, scope: MemoryScope | None) -> None:
         # A run the backend gave no scope uses no memory.
         self._scope = scope or MemoryScope(thread="external")
+
+    def layers(self, runtime: ManagedServerRuntime) -> MemoryLayers:
+        """The layers to load for this run: both, or none if outsiders may see the run or a
+        GitHub or Linear message started it."""
+        allowed = self._scope.internal and self._channel_allows_memory(runtime)
+        return MemoryLayers(agent=allowed, user=allowed)
+
+    @staticmethod
+    def _channel_allows_memory(runtime: ManagedServerRuntime) -> bool:
+        origin = runtime.thread.origin if runtime.thread is not None else None
+        # Without a caller we can't tell what started the run, so assume the thread's channel did.
+        from_channel = (
+            origin is not None
+            if runtime.user is None
+            else all(getattr(runtime.user, stamp, None) for stamp in _CHANNEL_CALLER)
+        )
+        if not from_channel:
+            return True
+        return origin is not None and origin.channel.provider == _CHANNEL_WITH_MEMORY
 
     @staticmethod
     def path(name: str, arguments: Mapping[str, object]) -> str | None:

@@ -140,10 +140,18 @@ def _code_mode(
 
 @cache
 def build_parts(
-    graph: Graph, skills_root: Path, *, browse: bool = True, hub_skills: bool = True
+    graph: Graph,
+    skills_root: Path,
+    *,
+    browse: bool = True,
+    hub_skills: bool = True,
+    memory: bool = True,
 ) -> Parts:
     """``graph``'s parts, whose ``/skills/`` are ``skills_root``'s, which mount the run's
-    Hub skills only if ``hub_skills`` and offer MDA's browser only if ``browse``."""
+    Hub skills only if ``hub_skills`` and offer MDA's browser only if ``browse``.
+
+    Pass ``memory=False`` for a graph built without memory, so the prompt tells the model
+    it has none."""
     timing = FactoryTiming()
     # Called as the run in progress: the graph serves every run.
     backend = OpenSweBackend()
@@ -257,6 +265,7 @@ def build_parts(
                 *((None, None) if in_thread_box else (opened_sandbox, booted_sandbox)),
                 read_ahead=[RUN_GATEWAY.read_ahead, org_skills.read_ahead, my_skills.read_ahead],
                 pre_model=[refresh_checkouts, breakout_and_stamp],
+                memory=memory,
             ),
             managed_sandbox,
             *reports,
