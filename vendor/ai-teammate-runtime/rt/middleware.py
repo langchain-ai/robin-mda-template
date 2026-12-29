@@ -151,6 +151,7 @@ from rt.git_evidence import turn_git
 from rt.input_messages import dynamic_context_hash, dynamic_context_hashes_from_messages
 from rt.loop import RunLoop, visible_messages
 from rt.managed_sandbox import OpenedSandbox
+from rt.memory_policy import MemoryPolicy
 from rt.model_calls import OutputLimitContinuationMiddleware, call_with_fallback
 from rt.models import build_model
 from rt.offload import RequestedOffload
@@ -862,12 +863,12 @@ class BackendRunMiddleware(AgentMiddleware[RunState]):
 
     @property
     def _memory_guidance(self) -> bool:
-        """Whether the run can use memory: its graph was built with it and its scope allows it.
+        """Whether the run can use memory: its graph was built with it and it may use it.
 
-        The scope is checked again here because a worker's graph is built from its
+        What it may use is checked again here because a worker's graph is built from its
         coordinator's catalog, before the worker has its own."""
-        scope = self._backend.run.catalog.memory
-        return self._memory and scope is not None and scope.internal
+        catalog = self._backend.run.catalog
+        return self._memory and MemoryPolicy(catalog.memory, catalog.access_record).usable
 
     @staticmethod
     def _from_pre_prepared(

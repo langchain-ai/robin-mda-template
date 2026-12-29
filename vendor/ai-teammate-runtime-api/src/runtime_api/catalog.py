@@ -460,6 +460,22 @@ class MemoryScope(BaseModel):
         return self.thread != "external"
 
 
+class MemoryAccess(BaseModel):
+    """What a run may do with each memory layer."""
+
+    # The memory of the person the run is for.
+    user: Literal["none", "read_write"] = "none"
+    # Robin's own memory, which the whole company shares.
+    org: Literal["none", "read", "read_write"] = "none"
+
+
+class AccessRecord(BaseModel):
+    """What the backend decided the run may load (``smith-go/robin/runaccess``). The skills it
+    allows are the catalog's ``skills``."""
+
+    memory: MemoryAccess
+
+
 class Catalog(BaseModel):
     """The operations, subagents and models of the graph this run plays."""
 
@@ -523,7 +539,11 @@ class Catalog(BaseModel):
     search_tools: bool = False
     search_tools_description: str | None = None
     mcp_pending: bool = False
-    # Where the run was asked from, for its memory; None uses no memory.
+    # What the run may load, in place of ``memory``. None from a backend that does not
+    # enforce its access records, or is from before them.
+    access_record: AccessRecord | None = None
+    # Where the run was asked from, for the memory of a run with no ``access_record``; None uses
+    # no memory.
     memory: MemoryScope | None = None
     # The digest the backend keeps every tool the run may call by, which the run reads
     # once per process to search and resolve them itself (``runtime_api.tool_search``).

@@ -1,10 +1,14 @@
 {% if kind == "outsiders" %}
 {{ path }} isn't available here: people outside the company may see this conversation, so memory isn't used.
+{% elif kind == "nobody" %}
+{{ path }} isn't available here: a person's own memory isn't used in shared threads or in work that someone else's message started.
 {% elif kind == "delete" %}
 Nothing was deleted: memory files are never deleted. Edit {{ path }} instead.
 {% elif kind == "public" %}
 Nothing was saved to {{ path }}: Shared agent memory can only be saved from a public channel.
+{% if user_memory %}
 You can still save the sender's own memory under /memories/user/.
+{% endif %}
 {% else %}
-Nothing was saved to {{ path }}: memory is saved under /memories/user/ or /memories/agent/.
+Nothing was saved to {{ path }}: memory is saved under {% if user_memory %}/memories/user/ or {% endif %}/memories/agent/.
 {% endif %}

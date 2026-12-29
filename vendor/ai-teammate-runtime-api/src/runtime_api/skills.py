@@ -17,7 +17,7 @@ class SkillsRequest(RunRequest):
 class RunSkills(BaseModel):
     # Mounted at /organization-skills/; None mounts nothing there.
     organization_repo: HubRepo | None = None
-    # Mounted at /my-skills/, only for the owner's own private threads.
+    # Mounted at /my-skills/: the skills of the person the run is for; None mounts nothing there.
     personal_repo: HubRepo | None = None
 
 
