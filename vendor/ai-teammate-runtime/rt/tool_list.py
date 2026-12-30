@@ -1,7 +1,8 @@
 from collections.abc import Sequence
+from typing import Final, NamedTuple
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
-from runtime_api.catalog import Catalog, ToolSpec
+from runtime_api.catalog import SEARCH_TOOLS, Catalog, ToolSpec
 from runtime_api.endpoint import MCP_PATH, Transport, call
 from runtime_api.operations import RunRequest
 from runtime_api.tool_search import (
@@ -15,6 +16,27 @@ from runtime_api.tool_search import (
     ToolLookup,
     ToolNames,
 )
+
+_SEARCH_MODE_PATH: Final = f"{MCP_PATH}?mode=search"
+
+
+class SearchModeTools(NamedTuple):
+    """The tools the model sees at the start of a run, and the one that finds the others."""
+
+    shown: list[ToolSpec]
+    search_tool: ToolSpec
+
+    @property
+    def shown_names(self) -> set[str]:
+        return {tool.name for tool in self.shown}
+
+
+async def list_tools_in_search_mode(backend: Transport) -> SearchModeTools | None:
+    """None from a backend that has no search mode yet, which answers with every tool."""
+    listed = await _read_tool_list(backend, _SEARCH_MODE_PATH, {}, TOOL_SPECS.seconds)
+    tools = {tool.name: tool for tool in listed.tools_with_grants()}
+    search_tool = tools.pop(SEARCH_TOOLS, None)
+    return None if search_tool is None else SearchModeTools([*tools.values()], search_tool)
 
 
 async def list_named_tools(
@@ -51,7 +73,9 @@ async def find_tool(
     if catalog.list_tools_on_mcp:
         listed = await _list_on_mcp(backend, run_id, RESOLVE.seconds, find=name)
         tool = next(iter(listed.tools_with_grants()), None)
-        return ResolvedTool(tool=tool, pending=listed.meta.pending)
+        return ResolvedTool(
+            tool=tool, pending=listed.meta.pending, suggested_names=listed.meta.suggested_names
+        )
     return await call(backend, RESOLVE, ToolLookup(run_id=run_id, name=name))
 
 
@@ -82,11 +106,12 @@ class _ToolListMeta(BaseModel):
     digest: str = Field(default="", alias="robin/digest")
     excluded: list[str] = Field(default=[], alias="robin/excluded")
     pending: bool = Field(default=False, alias="robin/pending")
+    suggested_names: list[str] = Field(default=[], alias="robin/suggested_names")
 
 
 class _ToolList(BaseModel):
     tools: list[_ListedTool]
-    meta: _ToolListMeta = Field(alias="_meta")
+    meta: _ToolListMeta = Field(default_factory=_ToolListMeta, alias="_meta")
 
     def tools_with_grants(self) -> list[ToolSpec]:
         return [tool.spec(tool.meta.grant) for tool in self.tools]
@@ -116,11 +141,17 @@ async def _list_on_mcp(
         "robin/find": find,
         "robin/late_only": late_only,
     }
+    return await _read_tool_list(backend, MCP_PATH, {"_meta": meta}, timeout)
+
+
+async def _read_tool_list(
+    backend: Transport, path: str, params: dict[str, JsonValue], timeout: float
+) -> _ToolList:
     body: dict[str, JsonValue] = {
         "jsonrpc": "2.0",
         "id": "tools/list",
         "method": "tools/list",
-        "params": {"_meta": meta},
+        "params": params,
     }
-    raw = await backend.post(MCP_PATH, body, timeout=timeout, delivery="idempotent")
+    raw = await backend.post(path, body, timeout=timeout, delivery="idempotent")
     return _Response.model_validate(raw).result

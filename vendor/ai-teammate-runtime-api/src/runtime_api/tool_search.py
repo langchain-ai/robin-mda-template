@@ -324,6 +324,7 @@ class ResolvedTool(BaseModel):
     # With the run's grant of it; None when the run has no tool by that name.
     tool: ToolSpec | None = None
     pending: bool = False
+    suggested_names: list[str] = []
 
 
 class KeptTools(BaseModel):

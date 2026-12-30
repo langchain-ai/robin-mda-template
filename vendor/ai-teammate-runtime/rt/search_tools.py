@@ -16,7 +16,7 @@ import logging
 import threading
 import weakref
 from collections import OrderedDict
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from contextvars import ContextVar
 from json import JSONDecodeError
 from typing import Final, Literal, NoReturn
@@ -44,11 +44,15 @@ from runtime_api.tool_search import (
 from rt.backend import BackendCallError, OpenSweBackend, Run, RunLocal
 from rt.models import calls_google_genai
 from rt.prompts import prompt
+from rt.robin_mcp import SearchToolsResponse, search_tools_on_server
 from rt.sandbox_use import SandboxUse
 from rt.tool_list import find_tool, list_late_tools, list_saved_tools
 from rt.tools import run_id
 
 logger = logging.getLogger(__name__)
+
+
+_SEARCH_FAILED: Final = "Error: The tool search did not answer. Search again."
 
 
 class McpToolsPendingError(UnresolvedToolError):
@@ -166,9 +170,30 @@ async def run_tool_index(backend: OpenSweBackend) -> ToolIndex | None:
     return await _startup_tool_index(backend)
 
 
+async def _search_and_remember_tools(
+    backend: OpenSweBackend, query: str, already_shown: Collection[str]
+) -> SearchToolsResponse | None:
+    """The server's answer, whose tools the run may call from now on; None in a run that searches here."""
+    run = backend.run
+    if run.awaiting_adoption or run.catalog.needs_tool_specs:
+        await run.load_tool_specs(run_id())
+    if (search_tool := run.search_tool) is None:
+        return None
+    try:
+        response = await search_tools_on_server(
+            backend, search_tool, query, already_shown, run_id=run_id()
+        )
+    except BackendCallError, ValidationError:
+        logger.warning("Could not search the run's tools", exc_info=True)
+        return SearchToolsResponse(_SEARCH_FAILED)
+    for spec in response.found_tools:
+        run.remember_tool(spec)
+    return response
+
+
 async def resolve_tool(backend: OpenSweBackend, name: str) -> ToolSpec | None:
     """Resolve the run's grant for a tool known by its own name or its code name."""
-    index = await run_tool_index(backend)
+    index = None if backend.run.searches_on_server else await run_tool_index(backend)
     advertised = index.resolve(name) if index is not None else None
     if index is not None and advertised is None:
         run = backend.run
@@ -176,6 +201,7 @@ async def resolve_tool(backend: OpenSweBackend, name: str) -> ToolSpec | None:
         if not (mcp_name and run.catalog.mcp_pending and _late_search.get(run).pending):
             return None
     resolved = await find_tool(backend, backend.run.catalog, run_id(), name)
+    backend.run.suggested_names[name] = resolved.suggested_names
     if resolved.pending and resolved.tool is None:
         raise McpToolsPendingError(
             f"{name} did not run: integration tools are still loading. Retry shortly."
@@ -208,6 +234,9 @@ class SpecTool(BaseTool):
 # What the search running in this context looked for, and whether integration tools
 # were still loading: ``format_results`` is given only what it found.
 _searched: ContextVar[tuple[str, bool]] = ContextVar("searched", default=("", False))
+
+
+_text_from_server: ContextVar[str | None] = ContextVar("text_from_server", default=None)
 
 
 # Whether the search's tools are asked for to shape a model call, which goes without them.
@@ -379,6 +408,12 @@ class RunToolSearch:
         """``search_tools`` for code mode, which answers its matches as objects."""
 
         async def search_tools(query: str) -> list[dict[str, JsonValue]] | str:
+            if (response := await _search_and_remember_tools(self._backend, query, ())) is not None:
+                return (
+                    response.text_for_model
+                    if response.objects_for_code is None
+                    else response.objects_for_code
+                )
             index, pending = await self._searched_index()
             found = [] if index is None else index.search(query)
             return self.results(found, query, pending)
@@ -399,10 +434,18 @@ class RunToolSearch:
         (``RobinToolSearchMiddleware.awrap_model_call``), which lists none of them."""
         if _shaping_model_call.get() or not self._backend.run.catalog.search_tools:
             return []
+        listed = await self._listed(state)
+        run = self._backend.run
+        if run.searches_on_server:
+            found = {spec.name: spec for spec in run.backend_tools.values()}
+            return [
+                SpecTool.of(spec)
+                for name, spec in found.items()
+                if spec.parameters and name not in listed
+            ]
         index = await run_tool_index(self._backend)
         if index is None:
             return []
-        listed = await self._listed(state)
         return [tool for name, tool in self._spec_tools(index).items() if name not in listed]
 
     def retrieve(self, query: str, tools: Sequence[BaseTool], runtime: ToolRuntime) -> NoReturn:
@@ -416,11 +459,15 @@ class RunToolSearch:
     ) -> list[SearchHit]:
         """The run's tools that best match ``query``, as its index ranks them, with the
         integration tools that finished listing since the run's last model call."""
+        listed = await self._listed(runtime.state)
+        response = await _search_and_remember_tools(self._backend, query, listed)
+        _text_from_server.set(None if response is None else response.text_for_model)
+        if response is not None:
+            return [SearchHit(SpecTool.of(spec)) for spec in response.found_tools]
         index, pending = await self._searched_index()
         _searched.set((query, pending))
         if index is None:
             return []
-        listed = await self._listed(runtime.state)
         among = {name: tool for name, tool in self._spec_tools(index).items() if name not in listed}
         return [SearchHit(among[spec.name]) for spec in index.search(query, among)]
 
@@ -430,6 +477,8 @@ class RunToolSearch:
         loading: Literal["bind", "dispatch"] | None,  # noqa: ARG002
     ) -> str:
         """The matches as the model reads them."""
+        if (text := _text_from_server.get()) is not None:
+            return text
         query, pending = _searched.get()
         found = [hit.tool.spec for hit in hits if isinstance(hit.tool, SpecTool)]
         results = self.results(found, query, pending)

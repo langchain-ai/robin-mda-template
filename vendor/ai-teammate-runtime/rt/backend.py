@@ -60,7 +60,7 @@ from runtime_api.workers import ADOPT, Adopt
 
 from rt.kinds import KINDS, Graph
 from rt.outbox import Outbox
-from rt.tool_list import list_named_tools
+from rt.tool_list import list_named_tools, list_tools_in_search_mode
 from rt.tracing import TurnTrace, span_headers
 
 logger = logging.getLogger(__name__)
@@ -437,6 +437,8 @@ class Run:
         # Tools its catalog leaves out that it called, as the backend resolved each with
         # the run's grant, by the name it called it by.
         self.backend_tools: dict[str, ToolSpec] = {}
+        self.search_tool: ToolSpec | None = None
+        self.suggested_names: dict[str, list[str]] = {}
         self.backend = OpenSweBackend(self)
         # What the run tells the backend happened, until the backend takes it.
         self.outbox = Outbox(self.backend)
@@ -523,18 +525,47 @@ class Run:
         catalog = self.catalog
         if not catalog.needs_tool_specs or self._token is None:
             return None
+        if catalog.list_tools_on_mcp and catalog.search_tools:
+            listed = await list_tools_in_search_mode(self.backend)
+            if listed is not None and listed.shown_names == set(catalog.tool_names):
+                self.search_tool = listed.search_tool
+                self._replace_catalog(
+                    catalog.model_copy(
+                        update={
+                            "operations": listed.shown,
+                            "search_tools_description": listed.search_tool.description,
+                        }
+                    )
+                )
+                return "backend"
         kept = LISTED_SPECS.granted(catalog)
         if kept is None:
             operations = await list_named_tools(self.backend, catalog, run_id, catalog.tool_names)
             LISTED_SPECS.keep(catalog, operations)
         else:
             operations = kept
-        updated = catalog.model_copy(update={"operations": operations})
-        if self.adopted is not None:
-            self.adopted = updated
-        else:
-            self._planned = updated
+        self._replace_catalog(catalog.model_copy(update={"operations": operations}))
         return "backend" if kept is None else "kept"
+
+    @property
+    def searches_on_server(self) -> bool:
+        return self.search_tool is not None
+
+    def _replace_catalog(self, catalog: Catalog) -> None:
+        if self.adopted is not None:
+            self.adopted = catalog
+        else:
+            self._planned = catalog
+
+    def remember_tool(self, spec: ToolSpec) -> ToolSpec:
+        """Keep a tool the server found, under both its names, on the connection the run first saw."""
+        first = next((tool for tool in self.backend_tools.values() if tool.name == spec.name), None)
+        has_more = first is not None and first.grant == spec.grant and bool(spec.parameters)
+        kept = spec if first is None or has_more else first
+        for name in (kept.name, kept.code_name):
+            if name is not None:
+                self.backend_tools[name] = kept
+        return kept
 
     @property
     def planned(self) -> Catalog:
@@ -604,6 +635,7 @@ class Run:
             self.adopted = self._kind.applied(adopted.catalog)
             # Resolved under the coordinator's grants.
             self.backend_tools.clear()
+            self.search_tool = None
 
     async def adopt_current(
         self, run_id: str | None = None, *, state: Mapping[str, object] | None = None

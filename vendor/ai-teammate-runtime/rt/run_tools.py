@@ -426,11 +426,24 @@ class BackendTools:
             return None
         spec = run.backend_tools.get(name)
         if spec is None and (spec := await resolve_tool(self._backend, name)) is not None:
+            if run.searches_on_server:
+                return run.remember_tool(spec)
             run.backend_tools[name] = spec
         return spec
 
+    async def resolve_with_schema(self, name: str) -> ToolSpec | None:
+        """The same tool, with the argument schema that a search leaves out of its lower matches."""
+        spec = await self.resolve(name)
+        run = current_run()
+        if spec is None or spec.parameters or not run.searches_on_server:
+            return spec
+        full = await resolve_tool(self._backend, name)
+        return spec if full is None else run.remember_tool(full)
+
     async def known(self, name: str) -> bool:
         """Whether the run's tool search already knows the tool called as ``name``."""
+        if current_run().searches_on_server:
+            return False
         index = await run_tool_index(self._backend)
         return index is not None and index.resolve(name) is not None
 
@@ -440,6 +453,8 @@ class BackendTools:
         run = current_run()
         if not run.catalog.search_tools:
             return []
+        if run.searches_on_server:
+            return run.suggested_names.get(name, [])
         index = await run_tool_index(self._backend)
         return [] if index is None else index.close_code_names(name, run.catalog.disabled)
 
@@ -530,6 +545,11 @@ class RunToolsMiddleware(AgentMiddleware):
             request, lambda call: self._call(call, handler, tools), tools.runs_last
         )
 
+    @staticmethod
+    def _server_may_know_more_tools(tools: RunTools) -> bool:
+        """Whether the backend may know a tool that this run has not heard of."""
+        return tools.catalog.mcp_pending or current_run().searches_on_server
+
     async def _dispatch_problem(self, request: ToolCallRequest, tools: RunTools) -> str | None:
         """Why ``call_tool`` cannot run the tool it names, where the run knows better than
         the tool search: one the caller calls directly, or an integration still listing."""
@@ -538,7 +558,7 @@ class RunToolsMiddleware(AgentMiddleware):
             return None
         if named in tools.listed(self._subagent):
             return f"`{named}` is in your tool list: call it directly."
-        if self._backend_tools is not None and tools.catalog.mcp_pending:
+        if self._backend_tools is not None and self._server_may_know_more_tools(tools):
             try:
                 await self._backend_tools.resolve(named)
             except McpToolsPendingError as exc:
@@ -552,7 +572,7 @@ class RunToolsMiddleware(AgentMiddleware):
         model call, as a call of that tool: the tool search only knew the tools listed then.
         A call that leaves out an argument the tool requires gets why instead; the backend
         checks the rest but not these."""
-        if self._backend_tools is None or not tools.catalog.mcp_pending:
+        if self._backend_tools is None or not self._server_may_know_more_tools(tools):
             return None
         named = request.tool_call["args"].get("name")
         arguments = request.tool_call["args"].get("arguments") or {}
@@ -566,7 +586,7 @@ class RunToolsMiddleware(AgentMiddleware):
         # The tool search checked the call of any tool it knew.
         if await self._backend_tools.known(named):
             return None
-        spec = await self._backend_tools.resolve(named)
+        spec = await self._backend_tools.resolve_with_schema(named)
         if spec is None:
             return None
         required = spec.parameters.get("required")
