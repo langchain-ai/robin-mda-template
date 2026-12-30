@@ -381,6 +381,10 @@ def _replayable(
     return True
 
 
+def _is_html_mime_type(value: object) -> bool:
+    return isinstance(value, str) and value.split(";", 1)[0].strip().lower() == "text/html"
+
+
 def _for_provider(message: AnyMessage, model: object) -> AnyMessage:
     if not isinstance(message, AIMessage):
         return message
@@ -737,6 +741,30 @@ class ReplayableHistoryMiddleware(AgentMiddleware):
         return message.model_copy(update={"content": content})
 
     @staticmethod
+    def _without_html_tool_files(message: AnyMessage) -> AnyMessage:
+        """Drop inline ``text/html`` file blocks from tool results before calling the model.
+
+        ``output_iframe`` on poorwill returns the HTML as a ``file`` block so the sandbox
+        runtime offloads it as a thread artifact for the dashboard; providers either reject
+        base64 ``text/html`` document blocks (Anthropic returns 400) or consume context with
+        up to 1 MB of HTML the model already wrote.
+        """
+        if not isinstance(message, ToolMessage) or not isinstance(message.content, list):
+            return message
+        content = [
+            block
+            for block in message.content
+            if not (
+                isinstance(block, dict)
+                and block.get("type") == "file"
+                and _is_html_mime_type(block.get("mime_type") or block.get("mimeType"))
+            )
+        ]
+        if len(content) == len(message.content):
+            return message
+        return message.model_copy(update={"content": content or ""})
+
+    @staticmethod
     def _context_order(messages: Sequence[AnyMessage]) -> list[AnyMessage]:
         """Keep personal context last within each uninterrupted group of context messages."""
         ordered: list[AnyMessage] = []
@@ -781,7 +809,8 @@ class ReplayableHistoryMiddleware(AgentMiddleware):
         model = _chat_model(request.model)
         vertex = self._calls_vertex(model)
         messages = [
-            _for_provider(message, model) for message in self._context_order(request.messages)
+            self._without_html_tool_files(_for_provider(message, model))
+            for message in self._context_order(request.messages)
         ]
         if self._reads_files_in_sandbox(request):
             messages = [self._without_attached_files(message) for message in messages]
