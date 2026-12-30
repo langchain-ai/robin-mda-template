@@ -83,6 +83,7 @@ requires-dist = [
 test = [
     { name = "pytest", specifier = ">=9.1.1" },
     { name = "pytest-asyncio", specifier = ">=1.4.0" },
+    { name = "pytest-bdd", specifier = ">=9.0.1" },
 ]
 
 [[package]]

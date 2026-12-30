@@ -36,6 +36,7 @@ dependencies = [
 test = [
     "pytest>=9.1.1",
     "pytest-asyncio>=1.4.0",
+    "pytest-bdd>=9.0.1",
 ]
 
 [tool.uv.sources]
