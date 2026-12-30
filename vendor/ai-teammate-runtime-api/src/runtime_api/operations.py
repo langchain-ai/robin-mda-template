@@ -81,9 +81,6 @@ class OperationResult(BaseModel):
     sessions: dict[str, dict[str, JsonValue]] = {}
 
 
-OPERATION = Endpoint("operation", RunOperation, OperationResult)
-
-
 class ShellCheck(RunRequest):
     """A shell command a tool is about to run in the thread's sandbox."""
 

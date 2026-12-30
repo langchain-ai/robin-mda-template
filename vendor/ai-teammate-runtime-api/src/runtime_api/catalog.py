@@ -89,7 +89,6 @@ class ToolSpec(BaseModel):
     runtime_runs: bool = False
     # Whether a call of it waits for the other calls of its turn to finish first.
     runs_last: bool = False
-    uses_mcp: bool = Field(default=False, exclude_if=lambda value: not value)
 
     @field_validator("parameters")
     @classmethod

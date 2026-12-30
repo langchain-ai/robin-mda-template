@@ -34,14 +34,9 @@ from managed_deepagents import (
 )
 from pydantic import JsonValue, TypeAdapter
 from runtime_api.catalog import ToolSpec
-from runtime_api.endpoint import LONG_CALL_SECONDS, call
+from runtime_api.endpoint import LONG_CALL_SECONDS
 from runtime_api.loop import ToolCallReport
-from runtime_api.operations import (
-    OPERATION,
-    LocalReview,
-    OperationResult,
-    RunOperation,
-)
+from runtime_api.operations import LocalReview, OperationResult, RunOperation
 
 from rt.auto_review import LOCAL_TOOLS, AutoReview
 from rt.backend import (
@@ -239,11 +234,7 @@ async def _operate(
     )
     started = time.time_ns()
     try:
-        seconds = _seconds(spec, arguments)
-        if spec.uses_mcp:
-            answer = await call_on_mcp(backend, request, timeout=seconds)
-        else:
-            answer = await call(backend, OPERATION, request, timeout=seconds)
+        answer = await call_on_mcp(backend, request, timeout=_seconds(spec, arguments))
     except BackendTimeoutError:
         logger.warning("The backend did not answer an operation", exc_info=True)
         return ToolMessage(content=_TIMED_OUT, tool_call_id=tool_call_id, status="error")
