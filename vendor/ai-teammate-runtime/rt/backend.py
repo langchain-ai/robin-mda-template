@@ -49,6 +49,7 @@ from pydantic import (
     PrivateAttr,
     TypeAdapter,
     ValidationError,
+    field_validator,
 )
 from runtime_api.catalog import Catalog, ModelSpec, SandboxSpec, ToolSpec
 from runtime_api.endpoint import Delivery, call
@@ -685,6 +686,19 @@ class RunContext(BaseModel):
         default_factory=dict, alias="langsmith-metadata"
     )
     _run: Run | None = PrivateAttr(default=None)
+
+    @field_validator("catalog", "nest_trace_metadata", mode="before")
+    @classmethod
+    def _decode_flat_metadata_json(cls, value: object) -> object:
+        """Decode JSON-encoded dicts carried in Poorwill's flat-string metadata (Q1)."""
+        if isinstance(value, str):
+            stripped = value.strip()
+            if not stripped:
+                return None
+            parsed = json.loads(stripped)
+            if isinstance(parsed, dict):
+                return parsed
+        return value
 
     def run(self) -> Run:
         """The run this context starts."""
