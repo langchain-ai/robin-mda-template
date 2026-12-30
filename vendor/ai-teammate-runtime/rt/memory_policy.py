@@ -1,8 +1,7 @@
 """The rules for Robin's memory: which layers load when a run starts, and which memory files
 its file tools may read or write.
 
-The run's access record says what it may do with each layer. A run without one goes by the
-scope its backend gave it.
+The run's access record says what it may do with each layer.
 
 A person's own layer is theirs alone: MDA only mounts it for them, and a shared thread, whose
 history others can read, does without it, as does an automation an event started, whose prompt
@@ -18,7 +17,7 @@ from typing import Final, Literal
 
 from managed_deepagents import ManagedServerRuntime, MemoryDefinition, MemoryLayer, define_memory
 from pydantic import BaseModel, ConfigDict
-from runtime_api.catalog import AccessRecord, MemoryAccess, MemoryScope
+from runtime_api.catalog import AccessRecord
 
 from rt.auto_review import PATH_ARGUMENTS
 from rt.prompts import prompt
@@ -61,7 +60,7 @@ class Refusal:
 
 class MemoryLayers(BaseModel):
     """The memory layers a graph is built with. MDA loads whatever is chosen here without
-    checking the scope; it only skips ``user`` when the run has no person."""
+    checking the record; it only skips ``user`` when the run has no person."""
 
     model_config = ConfigDict(frozen=True)
 
@@ -84,21 +83,10 @@ class MemoryLayers(BaseModel):
 
 
 class MemoryPolicy:
-    """Decides what a run may do with memory: what its access ``record`` allows or, for a run
-    without one, what its ``scope`` does."""
+    """Decides what a run may do with memory: what its access ``record`` allows."""
 
-    def __init__(self, scope: MemoryScope | None, record: AccessRecord | None = None) -> None:
-        self._recorded = record is not None
-        self._access = record.memory if record is not None else self._scoped(scope)
-
-    @staticmethod
-    def _scoped(scope: MemoryScope | None) -> MemoryAccess:
-        # A run the backend gave no scope uses no memory.
-        if scope is None or not scope.internal:
-            return MemoryAccess()
-        return MemoryAccess(
-            user="read_write", org="read_write" if scope.thread == "public" else "read"
-        )
+    def __init__(self, record: AccessRecord) -> None:
+        self._access = record.memory
 
     @property
     def usable(self) -> bool:
@@ -107,15 +95,14 @@ class MemoryPolicy:
 
     def layers(self, runtime: ManagedServerRuntime) -> MemoryLayers:
         """The layers to load for this run: those it may use, but for a person's own when a
-        GitHub or Linear message started the run. Without a record, neither loads then."""
-        from_allowed_channel = self._channel_allows_memory(runtime)
+        GitHub or Linear message started the run."""
         return MemoryLayers(
-            agent=self._access.org != "none" and (self._recorded or from_allowed_channel),
-            user=self._access.user != "none" and from_allowed_channel,
+            agent=self._access.org != "none",
+            user=self._access.user != "none" and self._channel_allows_user_memory(runtime),
         )
 
     @staticmethod
-    def _channel_allows_memory(runtime: ManagedServerRuntime) -> bool:
+    def _channel_allows_user_memory(runtime: ManagedServerRuntime) -> bool:
         origin = runtime.thread.origin if runtime.thread is not None else None
         # Without a caller we can't tell what started the run, so assume the thread's channel did.
         from_channel = (
@@ -158,7 +145,7 @@ class MemoryPolicy:
 
     @property
     def _trace_scope(self) -> str:
-        """The ``MemoryScope.thread`` the run's access amounts to, which dashboards chart by."""
+        """What the run may do with Robin's memory, in the words dashboards chart by."""
         return {"none": "external", "read": "other", "read_write": "public"}[self._access.org]
 
     def refusal(self, name: str, arguments: Mapping[str, object]) -> Refusal | None:

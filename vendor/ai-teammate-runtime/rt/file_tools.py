@@ -649,8 +649,7 @@ class FileToolsMiddleware(AgentMiddleware):
         """``handler``'s call, unless the memory policy refuses it, in a ``memory`` span that
         dashboards chart memory use and refusals by."""
         call_ = request.tool_call
-        catalog = self._backend.run.catalog
-        policy = MemoryPolicy(catalog.memory, catalog.access_record)
+        policy = MemoryPolicy(self._backend.run.access_record)
         refusal = policy.refusal(call_["name"], call_["args"])
         metadata = policy.trace_metadata(call_["name"], call_["args"], refusal)
         if metadata is None:

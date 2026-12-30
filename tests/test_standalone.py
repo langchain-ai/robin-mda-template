@@ -21,7 +21,7 @@ from managed_deepagents.runtime import (
 )
 from rt.backend import BackendCallError, OpenSweBackend
 from rt.memory_policy import Refusal
-from runtime_api.catalog import MemoryScope
+from runtime_api.catalog import AccessRecord, MemoryAccess
 from runtime_api.endpoint import API_PREFIX
 from runtime_api.loop import (
     RUN_ENDED,
@@ -32,9 +32,9 @@ from runtime_api.loop import (
     SandboxGone,
 )
 from runtime_api.reports import REPORTS, Reports, ReportsTaken, item
-from standalone import memory_scope as standalone_memory_scope
+from standalone import memory_access as standalone_memory_access
 from standalone.backend import StandaloneBackend
-from standalone.memory_scope import memory_scope, mounts_memory
+from standalone.memory_access import memory_access, mounts_memory
 
 from tests.conftest import REPLIES, REQUESTS
 
@@ -277,6 +277,13 @@ def _slack(kind: str, **sharing: bool) -> dict[str, object]:
     return {"provider": "slack", "kind": kind, **sharing}
 
 
+_ACCESS = {
+    "public": MemoryAccess(user="read_write", org="read_write"),
+    "other": MemoryAccess(user="read_write", org="read"),
+    "external": MemoryAccess(user="none", org="none"),
+}
+
+
 @pytest.mark.parametrize(
     ("thread", "want"),
     [
@@ -312,13 +319,12 @@ def _slack(kind: str, **sharing: bool) -> dict[str, object]:
 def test_memory_is_used_only_where_slack_confirmed_the_company_alone_reads_it(
     thread: ManagedThread | None, want: str
 ) -> None:
-    assert memory_scope(thread, "person-1").thread == want
+    assert memory_access(thread, "person-1") == _ACCESS[want]
 
 
 def test_a_dm_is_external_when_the_runs_person_is_unknown() -> None:
-    assert memory_scope(_thread(_slack("direct_message", is_ext_shared=False)), None).thread == (
-        "external"
-    )
+    thread = _thread(_slack("direct_message", is_ext_shared=False))
+    assert memory_access(thread, None) == _ACCESS["external"]
 
 
 @pytest.mark.parametrize(
@@ -353,7 +359,7 @@ def test_memory_is_mounted_only_where_the_company_alone_reads_the_conversation(
         pytest.param("external", "/memories/user/notes.md", "outsiders", id="external_user"),
     ],
 )
-async def test_a_runs_memory_scope_reaches_its_memory_policy(
+async def test_a_runs_memory_access_reaches_its_memory_policy(
     sandbox: MagicMock,
     context_root: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -362,9 +368,9 @@ async def test_a_runs_memory_scope_reaches_its_memory_policy(
     refusal: str | None,
 ) -> None:
     monkeypatch.setattr(
-        standalone_memory_scope,
-        "memory_scope",
-        lambda thread, person: MemoryScope(thread=scope),  # ty: ignore[invalid-argument-type]
+        standalone_memory_access,
+        "memory_access",
+        lambda thread, person: _ACCESS[scope],
     )
     REPLIES.extend(
         [
@@ -389,7 +395,7 @@ async def test_a_runs_memory_scope_reaches_its_memory_policy(
         assert refusals[refusal] in answered.text
 
 
-def test_a_run_whose_scope_was_never_set_uses_no_memory() -> None:
+def test_a_run_whose_access_was_never_set_uses_no_memory() -> None:
     backend = OpenSweBackend.in_process()
     assert isinstance(backend, StandaloneBackend)
-    assert backend.catalog("agent").memory is None
+    assert backend.catalog("agent").access_record == AccessRecord(memory=_ACCESS["external"])

@@ -445,20 +445,6 @@ class BrowserSpec(BaseModel):
     session_domains: list[str] = []
 
 
-class MemoryScope(BaseModel):
-    """Where a run was asked from, which decides what memory it may use (``rt.memory_policy``)."""
-
-    # ``public``: a public Slack channel inside the company.
-    # ``other``: anywhere else inside the company, like a DM, private channel or group DM.
-    # ``external``: anywhere people outside the company may see, or that couldn't be confirmed.
-    thread: Literal["public", "other", "external"] = "other"
-
-    @property
-    def internal(self) -> bool:
-        """Whether only people in the company can see the run's conversation."""
-        return self.thread != "external"
-
-
 class MemoryAccess(BaseModel):
     """What a run may do with each memory layer."""
 
@@ -487,7 +473,7 @@ class Catalog(BaseModel):
     # Per-run operation grants, carried beside ``tool_names`` so a cached tool set needs no
     # round trip to the backend to stamp grants.
     tool_grants: dict[str, str] = {}
-    # Skill repositories resolved at run start, so MDA mounts them without an extra call.
+    # The skill repositories the run's access record names; None mounts none.
     skills: RunSkills | None = None
     # MCP servers the run connects to itself; ``search_tools`` finds only the backend's
     # tools, so theirs are offered to each model call.
@@ -538,12 +524,8 @@ class Catalog(BaseModel):
     search_tools: bool = False
     search_tools_description: str | None = None
     mcp_pending: bool = False
-    # What the run may load, in place of ``memory``. None from a backend that does not
-    # enforce its access records, or is from before them.
+    # What the run may load, which every run has; MDA refuses a run with None.
     access_record: AccessRecord | None = None
-    # Where the run was asked from, for the memory of a run with no ``access_record``; None uses
-    # no memory.
-    memory: MemoryScope | None = None
     # The digest the backend keeps every tool the run may call by, which the run reads
     # once per process to search and resolve them itself (``runtime_api.tool_search``).
     # Every backend names one; a run with none finds nothing.

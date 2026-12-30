@@ -52,7 +52,7 @@ from rt.run_tools import (
     subagent_description,
     subagent_prompt,
 )
-from rt.skills import SKILL_ROUTES, HubSkillRoute, RunSkillRepos, RunSkillsMiddleware
+from rt.skills import SKILL_ROUTES, HubSkillRoute, RunSkillsMiddleware
 from rt.slack_move import SlackMoveMiddleware
 from rt.task_errors import TaskErrorMiddleware
 from rt.tracing import RootAgentTraceMiddleware
@@ -162,9 +162,8 @@ def build_parts(
     toolsets = RunToolsets(backend, files)
     # What the run calls that its catalog leaves out, as the backend names it.
     backend_tools = BackendTools(backend, toolsets)
-    skill_repos = RunSkillRepos(backend)
-    org_skills = HubSkillRoute(skill_repos, personal=False)
-    my_skills = HubSkillRoute(skill_repos, personal=True)
+    org_skills = HubSkillRoute(backend, personal=False)
+    my_skills = HubSkillRoute(backend, personal=True)
     routes: dict[str, BackendProtocol] = {
         "/organization-skills/": org_skills,
         "/my-skills/": my_skills,

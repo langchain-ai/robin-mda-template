@@ -51,7 +51,7 @@ from pydantic import (
     ValidationError,
     field_validator,
 )
-from runtime_api.catalog import Catalog, ModelSpec, SandboxSpec, ToolSpec
+from runtime_api.catalog import AccessRecord, Catalog, ModelSpec, SandboxSpec, ToolSpec
 from runtime_api.endpoint import Delivery, call
 from runtime_api.loop import VISIBLE_FROM, RunCall, ToolCallReport
 from runtime_api.provenance import Provenance
@@ -563,6 +563,14 @@ class Run:
         if sandbox is None:
             raise BackendCallError("This run has no sandbox")
         return sandbox
+
+    @property
+    def access_record(self) -> AccessRecord:
+        """What the backend decided the run may load; every run has one."""
+        record = self.catalog.access_record
+        if record is None:
+            raise BackendCallError("This run has no access record")
+        return record
 
     @property
     def git_identity(self) -> GitIdentity:

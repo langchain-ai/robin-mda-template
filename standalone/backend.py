@@ -17,8 +17,9 @@ from pydantic import JsonValue
 from rt.backend import BackendCallError, RunContext
 from rt.kinds import Graph
 from runtime_api.catalog import (
+    AccessRecord,
     Catalog,
-    MemoryScope,
+    MemoryAccess,
     ModelSpec,
     RunModels,
     SandboxCreate,
@@ -41,7 +42,7 @@ from runtime_api.loop import (
 from runtime_api.models import DEFAULT_MODEL_EFFORT, chosen_model, model_supports_effort
 from runtime_api.operations import CHECK_SHELL, RunRequest, ShellCheck, ShellVerdict
 from runtime_api.reports import REPORTS, Reports, ReportsTaken
-from runtime_api.skills import SKILLS, RunSkills, SkillsRequest
+from runtime_api.skills import RunSkills
 
 from standalone.agent_name import agent_name
 
@@ -98,8 +99,8 @@ class StandaloneBackend:
         )
         self._contexts: OrderedDict[str, RunContext] = OrderedDict()
         self._contexts_lock = threading.Lock()
-        self._scopes: OrderedDict[str, MemoryScope] = OrderedDict()
-        self._scopes_lock = threading.Lock()
+        self._access: OrderedDict[str, MemoryAccess] = OrderedDict()
+        self._access_lock = threading.Lock()
         self._handlers: Handlers[None] = Handlers()
         self._handlers.serve(PREPARE, self._prepare)
         self._handlers.serve(INBOX, self._inbox)
@@ -107,7 +108,6 @@ class StandaloneBackend:
         self._handlers.serve(REPORTS, self._reports)
         self._handlers.serve(GATEWAY_CREDENTIAL, self._gateway_credential)
         self._handlers.serve(CHECK_SHELL, self._check_shell)
-        self._handlers.serve(SKILLS, self._skills)
 
     @classmethod
     def from_files(cls) -> StandaloneBackend:
@@ -118,19 +118,21 @@ class StandaloneBackend:
         if graph != "agent":
             raise BackendCallError(f"This deployment supports only the Slack agent, not {graph!r}")
         key = self._run_id()
-        with self._scopes_lock:
-            scope = self._scopes.get(key) if key else None
-        return self._catalog.model_copy(update={"memory": scope})
+        with self._access_lock:
+            access = self._access.get(key) if key else None
+        # A run whose access was never set uses no memory.
+        record = AccessRecord(memory=access or MemoryAccess())
+        return self._catalog.model_copy(update={"access_record": record})
 
-    def set_memory_scope(self, scope: MemoryScope) -> None:
+    def set_memory_access(self, access: MemoryAccess) -> None:
         key = self._run_id()
         if not key:
             return
-        with self._scopes_lock:
-            self._scopes.pop(key, None)
-            self._scopes[key] = scope
-            while len(self._scopes) > _MAX_RUN_CONTEXTS:
-                self._scopes.popitem(last=False)
+        with self._access_lock:
+            self._access.pop(key, None)
+            self._access[key] = access
+            while len(self._access) > _MAX_RUN_CONTEXTS:
+                self._access.popitem(last=False)
 
     @staticmethod
     def _run_id() -> str | None:
@@ -211,7 +213,3 @@ class StandaloneBackend:
     async def _check_shell(_context: None, request: ShellCheck) -> ShellVerdict:
         # The sandbox holds no credential of anyone's to guard.
         return ShellVerdict(allowed=True)
-
-    @staticmethod
-    async def _skills(_context: None, _request: SkillsRequest) -> RunSkills:
-        return RunSkills()

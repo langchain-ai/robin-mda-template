@@ -867,8 +867,9 @@ class BackendRunMiddleware(AgentMiddleware[RunState]):
 
         What it may use is checked again here because a worker's graph is built from its
         coordinator's catalog, before the worker has its own."""
-        catalog = self._backend.run.catalog
-        return self._memory and MemoryPolicy(catalog.memory, catalog.access_record).usable
+        # Read first, so a run without a record is refused however its graph was built.
+        policy = MemoryPolicy(self._backend.run.access_record)
+        return self._memory and policy.usable
 
     @staticmethod
     def _from_pre_prepared(

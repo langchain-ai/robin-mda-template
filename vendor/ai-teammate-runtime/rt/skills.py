@@ -30,14 +30,11 @@ from langchain.agents.middleware.types import ExtendedModelResponse, ModelReques
 from langchain_core.runnables import RunnableConfig
 from langgraph.runtime import Runtime
 from langsmith import Client, trace
-from runtime_api.endpoint import call
 from runtime_api.skill_hub import SkillHubSettings
-from runtime_api.skills import SKILLS, RunSkills, SkillsRequest
 
 from rt.backend import OpenSweBackend, RunLocal
 from rt.prompts import prompt
 from rt.run_prompt import ThreadPromptMiddleware
-from rt.tools import run_id
 
 logger = logging.getLogger(__name__)
 SKILL_ROUTES: Final = ("/my-skills/", "/organization-skills/", "/skills/")
@@ -60,38 +57,6 @@ _CLAUSE_BREAKS: Final = ("; ", " — ", ", ", " (")
 _UNPLACED: Final = "Skills not stored under their name; read each one's `Instructions:` path:"
 
 
-class _NamedRepos:
-    def __init__(self) -> None:
-        self.asked = False
-        self.skills: RunSkills | None = None
-        self.lock = asyncio.Lock()
-
-
-class RunSkillRepos:
-    """The skill repositories the backend names for the run, asked once per run.
-
-    The backend names them so that every Robin environment sharing the workspace keeps its
-    own repositories, and so personal ones follow its private-thread check.
-    """
-
-    def __init__(self, backend: OpenSweBackend) -> None:
-        self.backend = backend
-        self._runs = RunLocal(_NamedRepos)
-
-    async def named(self) -> RunSkills | None:
-        if (carried := self.backend.run.catalog.skills) is not None:
-            return carried
-        run = self._runs.get(self.backend.run)
-        async with run.lock:
-            if not run.asked:
-                run.asked = True
-                try:
-                    run.skills = await call(self.backend, SKILLS, SkillsRequest(run_id=run_id()))
-                except Exception:
-                    logger.exception("Cannot ask the backend for the run's skills; mounting none")
-        return run.skills
-
-
 class _HubRun:
     def __init__(self) -> None:
         self.opened = False
@@ -103,14 +68,14 @@ class _HubRun:
 class HubSkillRoute(BackendProtocol):
     """A static route whose Hub snapshot and personal authority belong to one run."""
 
-    def __init__(self, repos: RunSkillRepos, *, personal: bool) -> None:
-        self._repos = repos
+    def __init__(self, backend: OpenSweBackend, *, personal: bool) -> None:
+        self._backend = backend
         self._personal = personal
         self._runs = RunLocal(_HubRun)
 
     def read_ahead(self) -> None:
         """Start opening this run's Hub snapshot alongside ``before_agent``."""
-        run_obj = self._repos.backend.run
+        run_obj = self._backend.run
         if not run_obj.has_run or run_obj.awaiting_adoption:
             return
         run = self._runs.get(run_obj)
@@ -129,7 +94,7 @@ class HubSkillRoute(BackendProtocol):
             logger.debug("Prefetching skills Hub snapshot failed", exc_info=error)
 
     async def _opened(self) -> ContextHubBackend | None:
-        run = self._runs.get(self._repos.backend.run)
+        run = self._runs.get(self._backend.run)
         async with run.lock:
             if not run.opened:
                 run.opened = True
@@ -144,14 +109,10 @@ class HubSkillRoute(BackendProtocol):
         a round trip nothing else shows, and reading ahead starts it under an earlier hook."""
         hub_kind = "personal" if self._personal else "organization"
         async with trace("skills.hub_open", run_type="chain", metadata={"skills_hub": hub_kind}):
-            named = await self._repos.named()
-            repo = (
-                None
-                if named is None
-                else named.personal_repo
-                if self._personal
-                else named.organization_repo
-            )
+            named = self._backend.run.catalog.skills
+            if named is None:
+                return None
+            repo = named.personal_repo if self._personal else named.organization_repo
             if repo is None:
                 return None
             settings = await SkillHubSettings.from_env()
