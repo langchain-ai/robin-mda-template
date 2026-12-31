@@ -5,7 +5,7 @@ gained a label. Its trigger may also ask for labels and a project. This side rea
 the event, asks the backend for the team's automations
 (``linear_automation_rules``, which also logs the delivery), matches them, and
 writes each match's prompt: the automation's own, then the issue, fenced as
-untrusted unless its creator is an Open SWE user. For all the matches at once the
+untrusted unless its creator is a Robin user. For all the matches at once the
 backend claims each automation once per delivery, within its hourly cap, and signs
 its run's context (``plan_linear_automations``); the channel starts each run on a
 thread of its own, so automations never touch the issue's conversation.

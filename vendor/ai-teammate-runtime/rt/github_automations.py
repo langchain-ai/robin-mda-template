@@ -4,7 +4,7 @@ An automation fires on a repository's events: an issue opened, a pull request
 opened, closed or merged. This side reads the delivery, asks the backend for the
 repository's automations (``github_automation_rules``), matches them, and writes
 each match's prompt: the automation's own, then the issue or pull request, fenced
-as untrusted unless its author is an Open SWE user. The backend claims each once
+as untrusted unless its author is a Robin user. The backend claims each once
 per delivery, checks the public-repo gate and signs its run
 (``act_on_github_delivery``); the channel starts each run on a thread of its own,
 so automations never touch the issue's conversation. It writes the prompt byte for

@@ -1,4 +1,4 @@
-"""The run's tools, each one calling an operation of the Open SWE backend for its work,
+"""The run's tools, each one calling an operation of the Robin backend for its work,
 or run here where the backend marks it and this runtime has it (``rt.local_tools``).
 
 They carry the names, descriptions and argument schemas the backend gives its

@@ -1,10 +1,10 @@
-"""What Open SWE's Slack channel does with each message in the conversations it holds.
+"""What Robin's Slack channel does with each message in the conversations it holds.
 
 The handler decides what a message starts from the message itself, as the
 backend's ``/webhooks/slack`` decides for the conversations it holds: a mention,
 a direct message, a listening channel's message, a follow-up in a thread only its
 author talks in, a ``/btw`` question, a breakout or a move. It asks the backend
-only for what needs Open SWE's records (``runtime_api.slack``): the facts the
+only for what needs Robin's records (``runtime_api.slack``): the facts the
 decision needs (``slack_message_facts``), then the turn (``start_slack_turn``),
 which gates it, makes a new conversation this channel's, records the thread and
 signs the run. A turn's prompt is built here, from the Slack thread as the bot
@@ -13,7 +13,7 @@ come back built. A mention, a direct message or an explicit request redirects
 the thread's work in progress; any other follow-up waits its turn behind it. A
 concierge DM's runs go on the DM's one thread, and a ``/btw`` question's or a new
 breakout's on one of their own, which the backend names. When the backend starts
-nothing and says why, such as a person who must sign in to Open SWE first, the
+nothing and says why, such as a person who must sign in to Robin first, the
 handler replies with it in the Slack thread.
 """
 
@@ -152,7 +152,7 @@ def decline_text(declined: SlackTurnDeclined) -> str:
 
 
 async def _bot_identity() -> tuple[str, str]:
-    """Open SWE's bot user and its name in Slack, as ``auth.test`` reports them; kept."""
+    """Robin's bot user and its name in Slack, as ``auth.test`` reports them; kept."""
     global _bot  # noqa: PLW0603 - an app keeps its bot user for good
     # Robin's Slack app is installed in one workspace per environment, so the Slack token
     # reads here and in rt.slack_prompt, rt.slack_clicks and rt.slack_choices name no team.
@@ -465,7 +465,7 @@ def _kind(
     dm: bool,
     bot: bool,
 ) -> Kind | _Backend | None:
-    """Which kind of turn a message addressed to Open SWE starts, :data:`BACKEND` when
+    """Which kind of turn a message addressed to Robin starts, :data:`BACKEND` when
     the backend answers it, as for a conversation it holds, or ``None`` for nothing."""
     started = message.subtype in _STARTED_SUBTYPES or (bot and message.subtype == "bot_message")
     command = message.explicit_mention and not (dm or bot) and started

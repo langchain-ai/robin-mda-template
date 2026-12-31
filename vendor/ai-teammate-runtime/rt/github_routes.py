@@ -1,6 +1,6 @@
 """Which agent runs a GitHub delivery starts in this deployment.
 
-``route`` reads a delivery's event, action and payload, with what Open SWE knows
+``route`` reads a delivery's event, action and payload, with what Robin knows
 about its repository (``GitHubDeliveryFacts``), and says whether it may fire
 automations, whether it is a pull request comment for the backend to route, and
 whether it starts an issue's run here. The backend's own work for the delivery
@@ -50,7 +50,7 @@ def _mention(tags: tuple[str, ...]) -> re.Pattern[str]:
 
 
 def mentions(text: str, tags: Sequence[str]) -> bool:
-    """Whether ``text`` mentions one of Open SWE's handles."""
+    """Whether ``text`` mentions one of Robin's handles."""
     return bool(text and tags) and _mention(tuple(tags)).search(text) is not None
 
 
@@ -60,7 +60,7 @@ class Route:
 
     # A pull request comment, review or review comment for the backend to route.
     comment: bool = False
-    # Whether that comment mentions Open SWE.
+    # Whether that comment mentions Robin.
     mentioned: bool = False
     # The delivery may fire automations, whose runs start here, each on its own thread.
     automations: bool = False
@@ -75,7 +75,7 @@ def _fields(value: object) -> Mapping[str, object]:
 def route(
     event: str, payload: Mapping[str, object], facts: GitHubDeliveryFacts, *, from_app: bool
 ) -> Route:
-    """What a delivery of ``event`` starts here. ``from_app``: Open SWE's own App caused it."""
+    """What a delivery of ``event`` starts here. ``from_app``: Robin's own App caused it."""
     if not (facts.allowed and facts.routable):
         # The delivery cannot start agent work or is outside the repository allowlist.
         return Route()

@@ -1,4 +1,4 @@
-"""Where this deployment's channels call the Open SWE backend.
+"""Where this deployment's channels call the Robin backend.
 
 MDA's channels verify each delivery and own their conversations: they start the
 runs on their threads. A channel whose ``on_event`` names a backend endpoint

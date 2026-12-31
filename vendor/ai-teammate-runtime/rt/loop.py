@@ -1,4 +1,4 @@
-"""Open SWE's middleware around each model call, run here as the catalog's ``LoopRules`` say.
+"""Robin's middleware around each model call, run here as the catalog's ``LoopRules`` say.
 
 Before each call it ends the run where a rule says to, adds the thread's task
 context, picks the call's route and model, and assembles its system prompt and tool

@@ -1,4 +1,4 @@
-"""Chat models for the models Open SWE picked when it dispatched a run.
+"""Chat models for the models Robin picked when it dispatched a run.
 
 The backend sends model ids and provider settings, never keys. Every model calls
 through the gateway as whoever its run acts for (``rt.gateway``). Both sides build

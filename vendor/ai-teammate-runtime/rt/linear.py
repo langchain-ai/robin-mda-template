@@ -1,11 +1,11 @@
-"""What Open SWE's Linear channel does with each Linear delivery, in this deployment.
+"""What Robin's Linear channel does with each Linear delivery, in this deployment.
 
 Every delivery the channel handles goes to the backend's event log: the first call
 for it carries it, so each event takes at most two calls (``record`` logs one that
 asks nothing else). An agent session turn starts the coding agent's run on the
 session's own thread. This side reads the turn and decides: whether its author may
 run as themselves, which repository it works in, and why nothing
-starts when nothing does, from what Open SWE knows about them
+starts when nothing does, from what Robin knows about them
 (``linear_session_facts``). It fetches the images the turn shows and writes the
 run's input. The backend checks the choice again, indexes the thread and signs the
 run's context (``plan_linear_session``). Issue events start Linear automations

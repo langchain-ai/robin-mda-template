@@ -84,7 +84,7 @@ class ReportedBrowserMiddleware(BrowserMiddleware):
     def __init__(self, backend: OpenSweBackend) -> None:
         super().__init__()
         self._backend = backend
-        # No browser_handoff: Open SWE runs only what its backend signs, so MDA's watcher
+        # No browser_handoff: Robin runs only what its backend signs, so MDA's watcher
         # cannot start the run that tells the agent the user handed the browser back.
         self.tools = [tool for tool in self.tools if tool.name != "browser_handoff"]
         self._arguments.pop("browser_handoff", None)
@@ -289,7 +289,7 @@ class ReviewBrowserMiddleware(ReportedBrowserMiddleware):
 
     def _review_browser(self) -> BrowserSpec | None:
         """The browser the review in progress has; None outside a review that browses."""
-        with contextlib.suppress(BackendCallError):  # outside an Open SWE run
+        with contextlib.suppress(BackendCallError):  # outside a Robin run
             return self._backend.run.catalog.browser
         return None
 
@@ -301,7 +301,7 @@ class ReviewBrowserMiddleware(ReportedBrowserMiddleware):
         """Whether the run in progress offers the browser, used or not."""
         if self._active():
             return True
-        with contextlib.suppress(BackendCallError):  # outside an Open SWE run
+        with contextlib.suppress(BackendCallError):  # outside a Robin run
             return self._backend.run.catalog.browser_offered
         return False
 

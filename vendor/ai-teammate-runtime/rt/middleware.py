@@ -1,4 +1,4 @@
-"""The run's middleware around Open SWE's model loop.
+"""The run's middleware around Robin's model loop.
 
 Preparation is the backend's: it readies the run and writes the graph state the
 loop reads, which rides in ``open_swe_state`` and goes back with every call. Around
@@ -17,7 +17,7 @@ under the subagent, as an in-process run does. Those reports go alongside the
 calls; each phase and reply waits for the ones made before it.
 
 A task worker can run here as an async subagent of its coordinator: launched with
-``start_async_task``, it is an Open SWE worker thread with its own run token.
+``start_async_task``, it is a Robin worker thread with its own run token.
 """
 
 import asyncio
@@ -1621,12 +1621,12 @@ def _child_run(message: BaseMessage) -> dict[str, object] | None:
 
 
 class WorkerReportsMiddleware(AgentMiddleware):
-    """Show a coordinator's model Open SWE's report of each worker's run ending, in place of
+    """Show a coordinator's model Robin's report of each worker's run ending, in place of
     the message its deployment adds to say so.
 
     A sandbox deployment adds that message to the coordinator's thread itself, with a
     ``child_run`` origin, whether it starts the coordinator's turn or joins one running.
-    Each model call reads Open SWE's report in its place: the task, the worker's link and
+    Each model call reads Robin's report in its place: the task, the worker's link and
     its result; or nothing, for a worker that was silenced or cancelled, or a run that
     waits for a person. Any other child's message stays as the deployment wrote it.
 
@@ -1689,12 +1689,12 @@ class WorkerReportsMiddleware(AgentMiddleware):
 
 
 class AsyncWorkerLaunchMiddleware(AgentMiddleware):
-    """Launch task workers with deepagents' ``start_async_task``, each an Open SWE worker.
+    """Launch task workers with deepagents' ``start_async_task``, each a Robin worker.
 
     The launch would hand the worker this run's context, run token included, so the
     worker would act as this run; and deepagents would wake this agent with the
     worker's context when the worker ends. Instead the worker gets a worker grant to
-    adopt a run token of its own, and no assistant of this agent's to wake. Open SWE
+    adopt a run token of its own, and no assistant of this agent's to wake. Robin
     registers it under this agent's task and returns its results as task messages,
     so neither deepagents nor the platform tracks the task here: their task tools aren't
     offered, and a call to one is refused.
@@ -1790,7 +1790,7 @@ class AsyncWorkerLaunchMiddleware(AgentMiddleware):
                     "This deployment can't pick a worker's model yet; launch it without "
                     "model_id and effort, or try again in a few minutes."
                 )
-            # The worker is told its assignment as Open SWE words it, not the bare description.
+            # The worker is told its assignment as Robin words it, not the bare description.
             launched_call = ToolCall(
                 name=tool_call["name"],
                 args={**tool_call["args"], "description": reply.assignment},

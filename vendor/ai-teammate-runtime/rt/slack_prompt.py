@@ -146,9 +146,9 @@ def message_bot_name(message: Mapping[str, Any]) -> str:
 
 
 def is_own_message(message: Mapping[str, Any], bot_user_id: str) -> bool:
-    """Whether Open SWE itself posted this Slack message.
+    """Whether Robin itself posted this Slack message.
 
-    Only the authoring user id proves it: any app may post under Open SWE's
+    Only the authoring user id proves it: any app may post under Robin's
     username, and that must not hide a third party's message from the transcript.
     """
     return bool(bot_user_id) and message.get("user") == bot_user_id
@@ -243,7 +243,7 @@ def label_mentions(
 
 
 def mentions_open_swe(text: object, bot_user_id: str, bot_username: str = "") -> bool:
-    """Whether ``text`` mentions Open SWE, by its user id or its username."""
+    """Whether ``text`` mentions Robin, by its user id or its username."""
     return isinstance(text, str) and bool(
         (bot_user_id and f"<@{bot_user_id}>" in text)
         or (bot_username and f"@{bot_username}" in text)
@@ -534,7 +534,7 @@ def thread_constant_context(*, concierge: bool) -> str:
 
 
 def dm_origin_section(origin: Mapping[str, str], *, permalink: str, agent_thread_id: str) -> str:
-    """What a thread started under a DM Open SWE sent for another thread is about.
+    """What a thread started under a DM Robin sent for another thread is about.
 
     ``origin`` has the other thread's ``channel_id`` and the DM's ``subject``.
     """
@@ -623,7 +623,7 @@ def slack_person(
 
 
 def bot_system_identity(bot_id: str, name: str) -> SystemIdentity:
-    """Another app posting in the thread, such as an allowed bot that asked Open SWE."""
+    """Another app posting in the thread, such as an allowed bot that asked Robin."""
     return {
         "id": f"system:slack-bot-{bot_id}",
         "display_name": name,
@@ -640,7 +640,7 @@ def _sender(
 ) -> tuple[str, PersonIdentity | SystemIdentity, str]:
     """A thread message's sender id, identity, and kind.
 
-    Open SWE's own replies never reach here, so a message with a ``bot_id`` is
+    Robin's own replies never reach here, so a message with a ``bot_id`` is
     somebody else's app.
     """
     bot_id = message_bot_id(message)
@@ -727,7 +727,7 @@ def build_input(
         run_messages.append(message)
 
     add_context(channel_introduction(channel))
-    # An edit's `event_ts` matches no message, and a click passes the ts of Open SWE's
+    # An edit's `event_ts` matches no message, and a click passes the ts of Robin's
     # own button message, so the caller says who triggered the run.
     trigger_id = trigger_user_id or next(
         (

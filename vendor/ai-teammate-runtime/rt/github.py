@@ -1,14 +1,14 @@
-"""What Open SWE's GitHub channel starts for a GitHub delivery, in this deployment.
+"""What Robin's GitHub channel starts for a GitHub delivery, in this deployment.
 
 The channel forwards every delivery to the backend before this runs
 (``channels.github``), and the backend logs it and runs its own work. This takes
 only the deliveries that may start an agent run (``rt.github_routes``): the
 automations the delivery fires, a pull request comment for the backend to route,
 and for an ``@openswe`` mention on an issue, the coding agent's run on the issue's
-conversation. It asks the backend what Open SWE knows about the repository
+conversation. It asks the backend what Robin knows about the repository
 (``github_delivery_facts``), and writes the runs' prompts: each automation's
 (``rt.github_automations``, from the repository's rules, ``github_automation_rules``)
-and the issue's (``rt.github_issues``, from who is an Open SWE user,
+and the issue's (``rt.github_issues``, from who is a Robin user,
 ``github_issue_facts``). The backend checks and signs the runs in one call
 (``act_on_github_delivery``), and this side starts them: each automation's on a
 thread of its own, a comment's on the pull request's own thread, the issue's on its
@@ -152,7 +152,7 @@ async def _issue_run_request(
         return None
     thread_id = UUID(thread.id)
     if thread.interrupted:
-        # Nothing starts while the thread waits: the backend only says whether Open SWE acts.
+        # Nothing starts while the thread waits: the backend only says whether Robin acts.
         return GitHubIssueRunRequest(thread_id=thread_id, waiting=True)
     if not is_login(mention.sender):
         return _no_run("The delivery names no sender", delivery_id)

@@ -3,7 +3,7 @@
 The issue's conversation is the channel's thread. The first mention starts it with
 the issue itself: the ``github-issue`` prompt, then the description and every
 comment, each as its author wrote it; a later mention or an edit of the issue is a
-follow-up, written as the person's own message. Anyone who isn't an Open SWE user
+follow-up, written as the person's own message. Anyone who isn't a Robin user
 is fenced as untrusted (``rt.untrusted``), so the backend says who is
 (``github_issue_facts``). The comments are read here, with the token of the App's
 installation the delivery came from (``github.installation_token``), as the backend
@@ -46,7 +46,7 @@ _MAX_PAGES: Final = 50
 _PER_PAGE: Final = 100
 _REPOSITORY: Final = re.compile(REPOSITORY_PATTERN)
 _LOGIN: Final = re.compile(LOGIN_PATTERN)
-# Open SWE's own replies, which the issue's prompt leaves out.
+# Robin's own replies, which the issue's prompt leaves out.
 _BOT_MESSAGE_PREFIXES: Final = (
     "🔐 **GitHub Authentication Required**",
     "✅ **Pull Request Created**",
@@ -102,7 +102,7 @@ def _person(login: str, user_id: object = None) -> PersonIdentity:
 
 @dataclass(frozen=True)
 class IssueMention:
-    """An issue that mentions Open SWE, or a comment on one that does, as GitHub sent it."""
+    """An issue that mentions Robin, or a comment on one that does, as GitHub sent it."""
 
     event: str
     owner: str
@@ -333,7 +333,7 @@ class IssueMention:
         ]
 
     async def acknowledge(self) -> None:
-        """React 👀 to the comment, as the App, so its author sees Open SWE took it.
+        """React 👀 to the comment, as the App, so its author sees Robin took it.
 
         A courtesy: a reaction that fails is logged, never raised.
         """

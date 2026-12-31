@@ -1,4 +1,4 @@
-"""The Open SWE backend this deployment calls back into, as the current run.
+"""The Robin backend this deployment calls back into, as the current run.
 
 MDA builds a thread's graph once for all its runs, so the graph holds no run of its
 own: each call finds the run in progress (``current_run``) in the context LangGraph
@@ -695,7 +695,7 @@ class RunLocal[T]:
 
 
 class RunContext(BaseModel):
-    """What Open SWE dispatch passes as the run context.
+    """What Robin dispatch passes as the run context.
 
     LangGraph hands every node of a run the same instance, so the run it describes
     (``run``) is found there by every call the run makes, its subagents' included.
@@ -771,7 +771,7 @@ class InProcessBackend(Protocol):
 
 
 class OpenSweBackend:
-    """The Open SWE backend, called as one run: ``run``, or else the run in progress."""
+    """The Robin backend, called as one run: ``run``, or else the run in progress."""
 
     # What a deployment with no Robin backend serves instead; Robin's own never has one.
     _in_process: ClassVar[InProcessBackend | None] = None

@@ -1,4 +1,4 @@
-"""The repository a channel message names, and whether Open SWE may work in it.
+"""The repository a channel message names, and whether Robin may work in it.
 
 A copy of ``openswe.utils.repo.extract_repo_from_text`` and
 ``openswe.webhooks.common.is_repo_allowed`` (AGENTS.md's exception for channel

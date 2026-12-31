@@ -1,16 +1,16 @@
-"""Everything a person types into a Slack message for Open SWE, parsed in one place.
+"""Everything a person types into a Slack message for Robin, parsed in one place.
 
 A copy of the backend's ``openswe.slack.parsed_message`` for MDA's Slack channel,
 which decides what a message starts (``rt.slack``); the backend keeps its own for
 the Slack conversations it holds. Keep the two in step.
 
-Routing decides whether a message is addressed to Open SWE first; a command never
+Routing decides whether a message is addressed to Robin first; a command never
 makes it so. An action (`/btw`, `/breakout`, `/breakout:web`) is one of the first
 unquoted words after this bot's mention, or of the message, and the rest of the
 message is its argument:
 
-    @Open SWE /breakout #eng investigate this
-    @Open SWE /btw how does thread routing work?
+    @Robin /breakout #eng investigate this
+    @Robin /btw how does thread routing work?
 
 Options (`/model:perf…`, e.g. `/model:performance`) count anywhere outside quotes,
 so `/model:perf` in backticks or quotation marks is just text.
@@ -48,7 +48,7 @@ class ParsedSlackMessage:
     action: SlackAction | None = None
     performance_model: bool = False
     prior_text: str = ""
-    """What the sender wrote before mentioning Open SWE, when a command follows the mention."""
+    """What the sender wrote before mentioning Robin, when a command follows the mention."""
     argument: str = ""
     argument_start: int = 0
     performance_span: Span | None = None
