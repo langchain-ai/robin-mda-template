@@ -1,4 +1,4 @@
-"""The calls that make an async subagent the runtime launches an Open SWE task worker.
+"""The calls that make an async subagent the runtime launches a Robin task worker.
 
 The coordinator's run asks for a worker grant (``launch_worker``), launches the
 worker with it in place of its own run token, then registers the thread it
@@ -16,7 +16,7 @@ from runtime_api.endpoint import LOOP_CALL_SECONDS, Endpoint
 
 # The tool that launches a worker: deepagents' and a sandbox deployment's, by one name.
 LAUNCH_WORKER_TOOL: Final = "start_async_task"
-# The other task tools of deepagents and of a sandbox deployment (poorwill). Open SWE tracks,
+# The other task tools of deepagents and of a sandbox deployment (poorwill). Robin tracks,
 # messages and cancels its workers itself, so no run is offered these.
 TRACKED_BY_OPEN_SWE: Final = frozenset(
     {

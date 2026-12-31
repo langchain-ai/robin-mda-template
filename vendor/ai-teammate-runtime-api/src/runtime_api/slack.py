@@ -1,7 +1,7 @@
 """The calls MDA's Slack channel makes on the backend, with no run yet.
 
 The channel's handler decides what a Slack message starts and builds its prompt
-from Slack; it asks here only for what needs Open SWE's data. First the facts its
+from Slack; it asks here only for what needs Robin's data. First the facts its
 decision needs (``slack_message_facts``): where the message is, who sent it, who
 holds its conversation. Then the turn (``start_slack_turn``): the backend gates
 it, makes the conversation MDA's, records the thread, signs the run's context, and
@@ -98,7 +98,7 @@ class SlackMessage(BaseModel):
     bot_app_id: str = Field(default="", max_length=64)
     text: str = Field(default="", max_length=40_000)
     attachments: list[dict[str, JsonValue]] = Field(default_factory=list, max_length=100)
-    # Whether it mentions Open SWE, as the channel's key says.
+    # Whether it mentions Robin, as the channel's key says.
     explicit_mention: bool = False
     # Slack's search grant, sent only with a message that @mentions Robin or is a DM.
     action_token: str = Field(default="", max_length=512)
@@ -109,10 +109,10 @@ class SlackMessageFactsRequest(SlackMessage):
 
 
 class SlackMessageFacts(BaseModel):
-    """What deciding a Slack message needs from Open SWE's records."""
+    """What deciding a Slack message needs from Robin's records."""
 
     # ``external``: the channel has participants from outside the workspace;
-    # ``unverified``: Slack can't confirm it hasn't. Open SWE operates in neither.
+    # ``unverified``: Slack can't confirm it hasn't. Robin operates in neither.
     channel: Literal["ok", "external", "unverified"] = "ok"
     # A direct message with the app.
     dm: bool = False
@@ -120,7 +120,7 @@ class SlackMessageFacts(BaseModel):
     automation_channel: bool = False
     # The sender turned concierge mode on: their DM is one conversation.
     concierge: bool = False
-    # A bot's message: whether the bot is on Open SWE's allow-list, and its name there.
+    # A bot's message: whether the bot is on Robin's allow-list, and its name there.
     bot_trigger_mode: Literal["mentions", "true", "false"] = "mentions"
     allowed_bot: bool = False
     bot_name: str = ""
@@ -163,13 +163,13 @@ class StartSlackTurn(SlackMessage):
 
 
 class SlackTurnPrompt(BaseModel):
-    """What the handler builds a turn's prompt with, from Open SWE's records."""
+    """What the handler builds a turn's prompt with, from Robin's records."""
 
     # The thread has had no turn yet.
     first_turn: bool
     # The sender's name, as Slack's profile has it.
     sender_name: str = ""
-    # GitHub logins and person ids of the Slack users with an Open SWE account.
+    # GitHub logins and person ids of the Slack users with a Robin account.
     logins: dict[str, str] = Field(default_factory=dict)
     person_ids: dict[str, str] = Field(default_factory=dict)
     # A private thread: the Slack users whose messages the prompt may quote; ``None``
@@ -177,7 +177,7 @@ class SlackTurnPrompt(BaseModel):
     promptable_user_ids: list[str] | None = None
     # The conversation's channel, as its context block describes it.
     channel: dict[str, JsonValue] = Field(default_factory=dict)
-    # Sections from Open SWE's records this turn adds, such as the pull request a
+    # Sections from Robin's records this turn adds, such as the pull request a
     # review card asks about.
     turn_sections: list[str] = Field(default_factory=list)
     channel_prompt: str | None = Field(default=None, max_length=32_000)
@@ -194,11 +194,11 @@ class SlackTurnRun(BaseModel):
 class SlackTurnDeclined(BaseModel):
     """Start nothing; the channel's handler tells the Slack thread why."""
 
-    # ``external_channel``: Open SWE doesn't operate in a channel with external
-    # participants. ``sign_in``: the person hasn't signed in to Open SWE with
+    # ``external_channel``: Robin doesn't operate in a channel with external
+    # participants. ``sign_in``: the person hasn't signed in to Robin with
     # GitHub; ``sign_in_again``: their GitHub sign-in is no longer valid.
     # ``breakout``: a breakout opened nothing, as ``message`` says (such as a
-    # channel Open SWE isn't in).
+    # channel Robin isn't in).
     reason: Literal["external_channel", "sign_in", "sign_in_again", "breakout"]
     # Where the person signs in, when the backend has a dashboard URL.
     settings_url: str | None = None

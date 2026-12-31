@@ -1,22 +1,22 @@
 """The calls MDA's GitHub channel makes on the backend, with no run yet.
 
-The channel receives Open SWE's GitHub App deliveries in the MDA deployment and
+The channel receives Robin's GitHub App deliveries in the MDA deployment and
 hands every one to the backend, which runs its own work for it. The channel decides
 only what starts an agent run, and asks the backend for what needs its data, its
 GitHub App or its signing key:
 
 - ``github_delivery_facts``: for a delivery that may start an agent run, whether
   the repository is routable, whether the allowlist takes it, whether the
-  public-repo gate turned the sender away, and the handles that mention Open SWE.
+  public-repo gate turned the sender away, and the handles that mention Robin.
   The backend gets every delivery itself, forwarded as GitHub sent it
   (``forward_to``, served at ``/mda/github/deliveries``), and logs it and runs its
   own work there.
 - ``github_automation_rules``: the automations with a GitHub trigger on the
   delivery's repository that takes a pull request's branches, and whether the
-  issue's or pull request's author is an Open SWE user; the channel matches them
+  issue's or pull request's author is a Robin user; the channel matches them
   and writes each match's prompt.
 - ``github_issue_facts``: for an ``@openswe`` mention on an issue, which of the
-  people its prompt quotes are Open SWE users, whether the sender's email is known,
+  people its prompt quotes are Robin users, whether the sender's email is known,
   and whether a run already took the issue in; the channel
   writes the run's input.
 - ``act_on_github_delivery``: claims and signs the runs of the automations the
@@ -27,7 +27,7 @@ GitHub App or its signing key:
   planned runs.
 
 So a delivery that starts no agent run takes no call, and one that may takes one,
-and a call or three more when it mentions Open SWE or fires automations.
+and a call or three more when it mentions Robin or fires automations.
 """
 
 import json
@@ -39,7 +39,7 @@ from pydantic import BaseModel, Field, JsonValue, field_validator, model_validat
 
 from runtime_api.endpoint import CHANNEL_API_PREFIX, Endpoint
 
-# GitHub's deliveries are at most 25 MB; anything near this is no event Open SWE acts on.
+# GitHub's deliveries are at most 25 MB; anything near this is no event Robin acts on.
 MAX_PAYLOAD_CHARS: Final = 5_000_000
 # Well above a written prompt: an automation's own is at most 20,000 characters, and
 # the issue or pull request it quotes is a GitHub body, at most 65,536.
@@ -69,7 +69,7 @@ class GitHubDelivery(BaseModel):
 
 
 class GitHubDeliveryFacts(BaseModel):
-    """What Open SWE knows about a delivery's repository, for the channel to route it."""
+    """What Robin knows about a delivery's repository, for the channel to route it."""
 
     # Whether this delivery may start agent work.
     routable: bool
@@ -81,7 +81,7 @@ class GitHubDeliveryFacts(BaseModel):
     # Automatic review is on for the repository; only read for pull requests and pushes,
     # and only by the backend's own work.
     auto_review: bool
-    # The handles that mention Open SWE, lowercased, such as ``@openswe``.
+    # The handles that mention Robin, lowercased, such as ``@openswe``.
     tags: list[str]
 
 
@@ -180,7 +180,7 @@ class GitHubAutomationRules(BaseModel):
     """The enabled automations with a GitHub trigger on the repository."""
 
     automations: list[GitHubAutomation]
-    # Whether the author is an Open SWE user: otherwise the channel fences the issue
+    # Whether the author is a Robin user: otherwise the channel fences the issue
     # or pull request it quotes as untrusted.
     author_registered: bool = False
 
@@ -196,11 +196,11 @@ class FiredGitHubAutomation(BaseModel):
 
 
 class GitHubIssueFactsRequest(BaseModel):
-    """What Open SWE knows about an ``@openswe`` mention on an issue."""
+    """What Robin knows about an ``@openswe`` mention on an issue."""
 
     # The issue's conversation thread.
     thread_id: UUID
-    # Who mentioned Open SWE, as the delivery's sender.
+    # Who mentioned Robin, as the delivery's sender.
     sender: _Login
     # The people whose words the run's prompt quotes, the sender among them.
     logins: list[_Login] = Field(max_length=MAX_LOGINS)
@@ -210,9 +210,9 @@ class GitHubIssueFacts(BaseModel):
     # Whether a run on the issue's thread already took the issue in: the mention is a
     # follow-up, not the issue itself.
     conversation_started: bool
-    # Whether Open SWE knows the sender's email, which the run acts on GitHub as.
+    # Whether Robin knows the sender's email, which the run acts on GitHub as.
     sender_email_known: bool
-    # Those of ``logins`` who are Open SWE users, lowercased: anyone else's words are
+    # Those of ``logins`` who are Robin users, lowercased: anyone else's words are
     # fenced as untrusted.
     trusted: list[str]
 
@@ -222,7 +222,7 @@ class GitHubIssueRunRequest(BaseModel):
 
     # The issue's conversation thread, which the channel starts the run on.
     thread_id: UUID
-    # The thread waits on an interrupt: the backend only says whether Open SWE would act.
+    # The thread waits on an interrupt: the backend only says whether Robin would act.
     waiting: bool = False
     # The run's input, which the channel wrote; none while the thread waits.
     input: dict[str, JsonValue] | None = None
@@ -244,7 +244,7 @@ class ActOnGitHubDelivery(GitHubDelivery):
     # whether it answers a review finding or wakes the agent thread that opened the
     # pull request, the public-repo gate, then its run.
     comment: bool = False
-    # Whether that comment mentions Open SWE.
+    # Whether that comment mentions Robin.
     mentioned: bool = False
     # The automations the channel matched the delivery to, with their prompts.
     automations: list[FiredGitHubAutomation] = Field(default=[], max_length=100)
@@ -266,7 +266,7 @@ class GitHubIssueRun(BaseModel):
 
 
 class PlannedGitHubIssueRun(BaseModel):
-    # Whether Open SWE acts: false when the commenter isn't an Open SWE user, the
+    # Whether Robin acts: false when the commenter isn't a Robin user, the
     # public-repo gate refuses the sender, or the issue gives the agent nothing to do.
     starts: bool
     # The run, unless the thread waits.

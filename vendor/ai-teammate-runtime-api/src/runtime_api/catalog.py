@@ -121,7 +121,7 @@ class McpServerSpec(BaseModel):
     credential for this one.
     """
 
-    # The Open SWE connection's name.
+    # The Robin connection's name.
     name: str
     url: str
     transport: Literal["streamable_http", "sse"]
@@ -413,7 +413,7 @@ class LoopRules(BaseModel):
     task_context: TaskContext | None = None
     # Whether the run may wait on a call its client runs itself.
     client_tools: bool = False
-    # Open SWE's own framing of the tools the client runs, after every call's system prompt;
+    # Robin's own framing of the tools the client runs, after every call's system prompt;
     # never words the client wrote, which reach the model only in the conversation.
     client_prompt: str = ""
     # Whether the run was asked only to offload the conversation: it summarizes it and ends.

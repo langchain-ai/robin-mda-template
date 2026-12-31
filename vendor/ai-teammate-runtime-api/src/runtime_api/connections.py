@@ -49,7 +49,7 @@ class ConnectionRef(BaseModel):
         """Whether an MCP server at ``url`` may send this connection's credential.
 
         An admin or a person picks the server's URL, so only the connections made for
-        MCP servers qualify, never one Open SWE or a channel reads for itself, such as
+        MCP servers qualify, never one Robin or a channel reads for itself, such as
         the GitHub App's installation token. The one exception is the Linear channel's
         app token, and only to Linear's own MCP server: Linear holds one app token per
         app, so a server with its own Linear credential would revoke the channel's.

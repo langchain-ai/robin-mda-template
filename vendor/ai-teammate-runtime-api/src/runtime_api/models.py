@@ -1,4 +1,4 @@
-"""The models Open SWE offers, and the chat model each side builds for one.
+"""The models Robin offers, and the chat model each side builds for one.
 
 The backend picks a run's models and their settings; the runtime builds and calls
 them. Both build them here, so a model the runtime calls is the one the backend

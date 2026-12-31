@@ -6,7 +6,7 @@ answers only what needs its data or its signing key:
 - Every handled delivery goes to the event log, which wakes the threads that
   listen for Linear events: the first call for a delivery logs it, so each event
   takes at most two calls. ``record_linear_delivery`` logs one that asks nothing else.
-- ``linear_session_facts``, then ``plan_linear_session``: what Open SWE knows about
+- ``linear_session_facts``, then ``plan_linear_session``: what Robin knows about
   a session turn's author, thread and repositories, from which the channel picks
   the repository; then the backend checks that choice again, indexes
   the thread and signs the run's context.
@@ -72,7 +72,7 @@ class LinearIssue(BaseModel):
 
 
 class LinearPerson(BaseModel):
-    """Who wrote a session turn; Linear names an Open SWE user by ``email``."""
+    """Who wrote a session turn; Linear names a Robin user by ``email``."""
 
     id: str = ""
     name: str = ""
@@ -98,7 +98,7 @@ class LinearSessionFactsRequest(BaseModel):
     author_email: str = ""
 
 
-# Whether the author can run as themselves on GitHub: they signed in to Open SWE with
+# Whether the author can run as themselves on GitHub: they signed in to Robin with
 # the email Linear knows them by (``signed_in``), never did (``sign_in``), or their
 # GitHub sign-in is no longer valid (``sign_in_again``).
 AuthorStanding = Literal["signed_in", "sign_in", "sign_in_again"]
@@ -109,7 +109,7 @@ class RepositoryChoice(BaseModel):
 
 
 class RepositoryPolicy(BaseModel):
-    """Which repositories Open SWE may work in, and how a bare name is read."""
+    """Which repositories Robin may work in, and how a bare name is read."""
 
     # The owner of a repository a turn names without one (``repo name``).
     default_owner: str | None = None
@@ -119,7 +119,7 @@ class RepositoryPolicy(BaseModel):
 
 
 class LinearSessionFacts(BaseModel):
-    """What Open SWE knows about a session turn, for the channel to pick its repository."""
+    """What Robin knows about a session turn, for the channel to pick its repository."""
 
     author: AuthorStanding
     # Where the author signs in, when the backend has a dashboard URL.
@@ -157,7 +157,7 @@ DeclineReason = Literal[
     "no_repository",
     # The repository named is outside the allowlist.
     "repository_not_allowed",
-    # No Open SWE user signed in to GitHub has the author's email.
+    # No Robin user signed in to GitHub has the author's email.
     "sign_in",
     # The author's GitHub sign-in is no longer valid.
     "sign_in_again",
@@ -209,7 +209,7 @@ class LinearAutomationRules(BaseModel):
     """The team's enabled Linear automations."""
 
     automations: list[LinearAutomation]
-    # Whether the issue's creator is an Open SWE user: otherwise the channel fences
+    # Whether the issue's creator is a Robin user: otherwise the channel fences
     # the issue it quotes as untrusted.
     creator_registered: bool = False
 
