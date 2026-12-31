@@ -20,8 +20,8 @@ def sanitize(body: str) -> str:
 
 
 def fence(body: str, *, registered: bool) -> str:
-    """``body`` without the reserved tags, fenced as untrusted unless its author is an
-    Open SWE user."""
+    """``body`` without the reserved tags, fenced as untrusted unless its author is a
+    Robin user."""
     sanitized = sanitize(body)
     if registered:
         return sanitized

@@ -14,7 +14,7 @@ class HeldSessions(dict[str, dict[str, JsonValue]]):
 
     @classmethod
     def of(cls, backend: OpenSweBackend) -> HeldSessions | None:
-        """The sessions of the run in progress; None outside an Open SWE run."""
+        """The sessions of the run in progress; None outside a Robin run."""
         try:
             return _HELD.get(backend.run)
         except BackendCallError:
